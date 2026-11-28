@@ -577,6 +577,17 @@ function RecipeApp() {
           onLogin={async (credentials) => {
             if (await account.login(credentials)) { setShowAccount(false); setPendingPlan(null); }
           }}
+          language={language}
+          onGoogle={CLIENT_ID && !playApp ? async (credential) => {
+            const result = await account.google(credential);
+            if (!result) return;
+            setShowAccount(false);
+            const plan = pendingPlan;
+            setPendingPlan(null);
+            // A new account from Google starts the 7-day trial right away, like a new
+            // account from the trial button (yearly plan, Black Friday price until 30.11).
+            if (result.created) account.subscribe(plan || 'yearly');
+          } : undefined}
           onRegister={async (details) => {
             if (!(await account.register(details))) return;
             setShowAccount(false);

@@ -89,6 +89,16 @@ export async function createPasswordUser({ id, email, name, passwordHash, attrib
   return rows[0];
 }
 
+export async function createGoogleUser({ id, email, name, picture, attribution = null }) {
+  await ensureSchema();
+  const rows = await db()`
+    INSERT INTO tm_users (id, email, name, picture, attribution, updated_at)
+    VALUES (${id}, ${email}, ${name || ''}, ${picture || ''}, ${attribution ? JSON.stringify(attribution) : null}::jsonb, NOW())
+    RETURNING *
+  `;
+  return rows[0];
+}
+
 // Fills in the source only for accounts that have none yet (first touch wins).
 export async function setUserAttributionIfEmpty(userId, attribution) {
   if (!attribution) return;

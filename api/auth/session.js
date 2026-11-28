@@ -1,30 +1,32 @@
 import { createSessionToken, setSessionCookie } from '../../server/session.js';
 import { jsonError, methodNotAllowed, readJson } from '../../server/http.js';
-import { upsertUser } from '../../server/db.js';
+import { createGoogleUser, getUserByEmail, recordFunnelEvent } from '../../server/db.js';
+import { verifyGoogleCredential } from '../../server/google.js';
+import { sanitizeAttribution } from '../../server/attribution.js';
 
+// "Continue with Google": signs in, or creates the account like /api/auth/register does
+// (created: true), so the caller starts the 7-day trial the same way.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
   try {
-    const { accessToken } = await readJson(req);
-    if (!accessToken) return jsonError(res, 400, 'missing_access_token', 'Google access token is required.');
-    const googleResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
-    if (!googleResponse.ok) return jsonError(res, 401, 'invalid_google_token', 'Google sign-in could not be verified.');
-    const profile = await googleResponse.json();
-    if (!profile.sub || !profile.email || profile.email_verified === false) {
-      return jsonError(res, 401, 'unverified_google_account', 'A verified Google account is required.');
+    const { credential, attribution: rawAttribution } = await readJson(req);
+    const profile = await verifyGoogleCredential(credential);
+    if (!profile) return jsonError(res, 401, 'invalid_google_token', 'Входът с Google не можа да бъде потвърден.');
+    // Google has verified the address, so an existing account with it (email and password,
+    // or Google before) is the same person.
+    let user = await getUserByEmail(profile.email);
+    let created = false;
+    if (!user) {
+      const attribution = sanitizeAttribution(rawAttribution);
+      user = await createGoogleUser({ id: `google:${profile.sub}`, ...profile, attribution });
+      created = true;
+      await recordFunnelEvent({ name: 'signup', plan: 'google', userId: user.id, attribution }).catch(() => {});
     }
-    const user = await upsertUser({
-      id: profile.sub,
-      email: profile.email.toLowerCase(),
-      name: profile.name || '',
-      picture: profile.picture || '',
-    });
-    setSessionCookie(res, await createSessionToken(user));
-    return res.status(200).json({ user: { id: user.id, email: user.email, name: user.name, picture: user.picture } });
+    const sessionUser = { id: user.id, email: user.email, name: user.name || '', picture: user.picture || '' };
+    setSessionCookie(res, await createSessionToken(sessionUser));
+    return res.status(created ? 201 : 200).json({ user: sessionUser, created });
   } catch (error) {
-    console.error('session_create_failed', error);
-    return jsonError(res, 500, 'session_create_failed', 'Could not create a secure session.');
+    console.error('google_session_failed', error);
+    return jsonError(res, 500, 'session_create_failed', 'Входът с Google не успя. Опитай пак.');
   }
 }

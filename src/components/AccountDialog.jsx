@@ -1,9 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { GoogleLogin } from '@react-oauth/google';
+
+// Google's own button (its look is set by Google), as wide as the form.
+function GoogleButton({ onCredential, language }) {
+  const box = useRef(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => { setWidth(Math.min(400, Math.floor(box.current?.offsetWidth || 300))); }, []);
+  return (
+    <div ref={box} className="flex min-h-[44px] justify-center">
+      {width > 0 && (
+        <GoogleLogin
+          onSuccess={(response) => response.credential && onCredential(response.credential)}
+          text="continue_with"
+          theme="outline"
+          size="large"
+          shape="rectangular"
+          logo_alignment="center"
+          width={String(width)}
+          locale={language}
+        />
+      )}
+    </div>
+  );
+}
 
 export default function AccountDialog({
   onClose,
   onLogin,
   onRegister,
+  onGoogle,
+  language = 'bg',
   allowRegistration = true,
   initialMode = 'login',
   loading,
@@ -38,6 +64,14 @@ export default function AccountDialog({
         <h2 id="account-title" className="mt-6 text-2xl font-semibold text-stone-900">
           {mode === 'login' ? messages.welcome : messages.createProfile}
         </h2>
+        {onGoogle ? (
+          <div className="mt-5">
+            <GoogleButton onCredential={onGoogle} language={language} />
+            <p className="mt-4 flex items-center gap-3 text-xs text-stone-500">
+              <span className="h-px flex-1 bg-stone-200" />{messages.orEmail}<span className="h-px flex-1 bg-stone-200" />
+            </p>
+          </div>
+        ) : null}
         <form onSubmit={submit} className="mt-5 space-y-4">
           {mode === 'register' ? (
             <label className="block text-sm text-stone-700">

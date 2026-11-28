@@ -1,3 +1,4 @@
+import { googleClientId } from './google.js';
 import { catalogForAccess } from './recipes.js';
 import { getMessages, localizeRecipe } from '../src/i18n.js';
 import { PROMO, promoActive, promoCopy } from '../src/promo.js';
@@ -379,7 +380,11 @@ const OFFER_STYLE = `
       .offer button:hover { background: var(--accent-dark); }
       .offer button[disabled] { opacity: .6; cursor: default; }
       .offer .note { font-size: 13px; color: var(--muted); margin: 0; }
-      .offer .err { color: #b91c1c; font-size: 14px; margin: 0; }`;
+      .offer .err { color: #b91c1c; font-size: 14px; margin: 0; }
+      .offer .gsign { max-width: 420px; }
+      .offer #g-btn { min-height: 44px; }
+      .offer .or { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px; font-size: 13px; color: var(--muted); }
+      .offer .or::before, .offer .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }`;
 
 const LANDING_STYLE = `
       .l-hero { margin: 20px 0 8px; }
@@ -429,13 +434,40 @@ const LANDING_SCRIPT = `<script>
     post('/api/auth/register', { email: form.email.value, password: form.password.value, attribution: a }).then(function (reg) {
       if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="/?premium=1&menu=postno&lang=bg">Влез оттук</a>.');
       if (!reg.ok) return fail((reg.data.error && reg.data.error.message) || reg.data.message || 'Профилът не можа да бъде създаден. Опитай пак.');
-      try { if (reg.data.user && reg.data.user.id) sessionStorage.setItem('tm-new-signup', reg.data.user.id); } catch (x) {}
-      return post('/api/billing/checkout', { plan: 'yearly', attribution: a }).then(function (c) {
-        try { sessionStorage.setItem('tm-after-premium', 'postno'); } catch (x) {}
-        location.href = c.ok && c.data.url ? c.data.url : '/?menu=postno&lang=bg';
-      });
+      return startTrial(reg.data.user, a);
     }).catch(function () { fail('Няма връзка. Опитай пак.'); });
   });
+  // New account: the 7-day trial on the yearly plan, then the app with the Lenten menu.
+  function startTrial(user, a) {
+    try { if (user && user.id) sessionStorage.setItem('tm-new-signup', user.id); } catch (x) {}
+    return post('/api/billing/checkout', { plan: 'yearly', attribution: a }).then(function (c) {
+      try { sessionStorage.setItem('tm-after-premium', 'postno'); } catch (x) {}
+      location.href = c.ok && c.data.url ? c.data.url : '/?menu=postno&lang=bg';
+    });
+  }
+  // "Continue with Google" (Google's own button), not inside the Play app.
+  var g = document.getElementById('g-sign');
+  if (g && !window.tmPlay) {
+    g.hidden = false;
+    var gs = document.createElement('script');
+    gs.src = 'https://accounts.google.com/gsi/client';
+    gs.async = true;
+    gs.onload = function () {
+      google.accounts.id.initialize({ client_id: g.getAttribute('data-client'), ux_mode: 'popup', callback: function (r) {
+        ev('signup_submit');
+        err.hidden = true;
+        var a = attribution();
+        post('/api/auth/session', { credential: r.credential, attribution: a }).then(function (res) {
+          if (!res.ok) return fail((res.data.error && res.data.error.message) || res.data.message || 'Входът с Google не успя. Опитай пак.');
+          if (res.data.created) return startTrial(res.data.user, a);
+          location.href = '/?menu=postno&lang=bg';
+        }).catch(function () { fail('Няма връзка. Опитай пак.'); });
+      } });
+      var box = document.getElementById('g-btn');
+      google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, box.offsetWidth || 300) });
+    };
+    document.head.appendChild(gs);
+  }
 })();
 </script>`;
 
@@ -497,7 +529,8 @@ function offerSection(more) {
         <h2>Хареса ли ти?</h2>
         <p>Още ${more} рецепти и постно меню до Коледа, 7 дни безплатно, без карта.</p>
         <p class="bfline" id="offer-bf" hidden>Черен петък до 30 ноември: годината е 19,99 € вместо 29,99 €, 10 € отстъпка.</p>
-        <form id="offer-form" novalidate>
+${googleClientId() ? `        <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
+` : ''}        <form id="offer-form" novalidate>
           <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
           <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
           <button type="submit">Започни 7 дни безплатно</button>

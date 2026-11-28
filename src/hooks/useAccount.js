@@ -55,11 +55,12 @@ export function useAccount() {
       if (!response.ok) throw new Error(data.message || 'Входът не беше потвърден.');
       // A new account counts as a Google Ads sign-up (the 7-day trial needs no card).
       // The user id is the transaction id, so the trial start later does not count twice.
-      if (path === '/api/auth/register' && data.user?.id) {
+      // "Continue with Google" says created: true for a new account.
+      if ((path === '/api/auth/register' || data.created) && data.user?.id) {
         await trackConversion('trial_started', { transactionId: data.user.id });
       }
       await refresh();
-      return true;
+      return data;
     } catch (authError) {
       setError(authError.message);
       return false;
@@ -110,6 +111,8 @@ export function useAccount() {
     error,
     login: (credentials) => authenticate('/api/auth/login', credentials),
     register: (details) => authenticate('/api/auth/register', details),
+    // Resolves to { user, created } or false.
+    google: (credential) => authenticate('/api/auth/session', { credential }),
     logout,
     refresh,
     subscribe: (plan) => openBilling('/api/billing/checkout', {
