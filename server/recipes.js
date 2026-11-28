@@ -287,10 +287,30 @@ const CACHE_MAX_STALE_MS = 6 * 60 * 60 * 1000;
 let cache = { loadedAt: 0, recipes: [] };
 let pendingLoad = null;
 
+// While Google Sheets recalculates (translation formulas), the CSV export can say
+// "Loading..." in hundreds of cells. Such a copy is never shown: try again a few times,
+// keep the copy already in memory, and only on a cold start use it with those cells empty
+// (marked stale, so the next request loads a fresh copy).
+const SHEET_LOADING = 'Loading...';
+export const SHEET_RETRY_DELAY_MS = { value: 1500 };
+
+async function downloadSheet() {
+  let text = '';
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt) await new Promise((resolve) => { setTimeout(resolve, SHEET_RETRY_DELAY_MS.value); });
+    const response = await fetch(MASTER_SHEET_CSV_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Master sheet failed: ${response.status}`);
+    text = await response.text();
+    if (!text.includes(SHEET_LOADING)) return { text, complete: true };
+  }
+  if (cache.recipes.length) throw new Error('Master sheet still loading; keeping the previous catalog');
+  console.warn('master_sheet_loading_cold_start');
+  return { text, complete: false };
+}
+
 async function fetchMasterRecipes() {
-  const response = await fetch(MASTER_SHEET_CSV_URL, { cache: 'no-store' });
-  if (!response.ok) throw new Error(`Master sheet failed: ${response.status}`);
-  const matrix = parseCsv(await response.text());
+  const { text, complete } = await downloadSheet();
+  const matrix = parseCsv(text).map((cells) => (complete ? cells : cells.map((cell) => (cell === SHEET_LOADING ? '' : cell))));
   const [headers, ...dataRows] = matrix;
   const mappedRecipes = dataRows
     .map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index] || ''])))
@@ -306,7 +326,7 @@ async function fetchMasterRecipes() {
     delete publicRecipe._sourceOrder;
     return publicRecipe;
   });
-  cache = { recipes, loadedAt: Date.now() };
+  cache = { recipes, loadedAt: complete ? Date.now() : Date.now() - CACHE_FRESH_MS };
   return recipes;
 }
 
