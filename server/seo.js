@@ -16,6 +16,10 @@ export const SITE = 'https://tastemaster365.com';
 // Google Analytics 4 on the server pages, with the app's consent rule: denied until the
 // visitor accepts in the app (tm_consent in localStorage), so only cookieless pings.
 const GA_ID = 'G-26ZF2MNZWJ';
+// Google Ads: the landing pages are where ad clicks arrive, so the tag (and the click id)
+// must be here too; the sign-up form reports the trial conversion before leaving the page.
+const ADS_ID = 'AW-18278475994';
+const TRIAL_SEND_TO = `${ADS_ID}/RVtTCIHNzbYdENrR7YtE`;
 // Never inside the Play app (TWA): same check as src/platform.js. The app opens
 // /?platform=play, its first page has an android-app:// referrer, and the tab remembers it.
 const PLAY_CHECK = `var tmPlay=false;try{var pk='tastemaster-play-app';`
@@ -25,8 +29,8 @@ const GA_SCRIPT = `${PLAY_CHECK}if(!tmPlay){window.dataLayer=window.dataLayer||[
   + `var c=null;try{c=localStorage.getItem('tm_consent');}catch(e){}`
   + `var d=c==='granted'?'granted':'denied';`
   + `gtag('consent','default',{ad_storage:d,ad_user_data:d,ad_personalization:d,analytics_storage:d});`
-  + `gtag('js',new Date());gtag('config','${GA_ID}');`
-  + `var g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id=${GA_ID}';document.head.appendChild(g);}`;
+  + `gtag('set','url_passthrough',true);gtag('js',new Date());gtag('config','${ADS_ID}');gtag('config','${GA_ID}');`
+  + `var g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id=${ADS_ID}';document.head.appendChild(g);}`;
 
 const absolute = (url) => (url && url.startsWith('/') ? `${SITE}${url}` : url);
 
@@ -438,9 +442,28 @@ const LANDING_SCRIPT = `<script>
     }).catch(function () { fail('Няма връзка. Опитай пак.'); });
   });
   // New account: the 7-day trial on the yearly plan, then the app with the Lenten menu.
+  // Google Ads trial conversion, sent here while the ad click is still in this page's URL.
+  // Same transaction id (the user id) and the same "sent" list as the app, so it counts once.
+  // Without the tag (Play app) the app reports it later from tm-new-signup.
+  function reportSignup(user) {
+    return new Promise(function (done) {
+      if (!user || !user.id) return done();
+      if (typeof window.gtag !== 'function') {
+        try { sessionStorage.setItem('tm-new-signup', user.id); } catch (x) {}
+        return done();
+      }
+      try {
+        var sent = JSON.parse(localStorage.getItem('tm_ads_sent') || '[]');
+        localStorage.setItem('tm_ads_sent', JSON.stringify(sent.concat('trial_started:' + user.id).slice(-20)));
+      } catch (x) {}
+      setTimeout(done, 1200);
+      window.gtag('event', 'conversion', { send_to: '${TRIAL_SEND_TO}', transaction_id: user.id, event_callback: done, transport_type: 'beacon' });
+    });
+  }
   function startTrial(user, a) {
-    try { if (user && user.id) sessionStorage.setItem('tm-new-signup', user.id); } catch (x) {}
-    return post('/api/billing/checkout', { plan: 'yearly', attribution: a }).then(function (c) {
+    return reportSignup(user).then(function () {
+      return post('/api/billing/checkout', { plan: 'yearly', attribution: a });
+    }).then(function (c) {
       try { sessionStorage.setItem('tm-after-premium', 'postno'); } catch (x) {}
       location.href = c.ok && c.data.url ? c.data.url : '/?menu=postno&lang=bg';
     });

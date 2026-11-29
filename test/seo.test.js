@@ -201,3 +201,11 @@ test('recipe pages show calories per serving and declare them for Google', () =>
   assert.match(html, /"nutrition":\{"@type":"NutritionInformation","calories":"298 calories"/);
   assert.match(renderRecipePage(recipe, [recipe], 'en'), /about 298 kcal per serving/);
 });
+
+test('landing pages carry the Google Ads tag and report the trial before leaving', () => {
+  const recipes = [{ id: 'PB-C900', title: 'x', image: 'https://example.com/a.jpg', diets: { plantBased: true }, translations: { bg: { title: 'x' } }, locked: true }];
+  const html = renderLentenPage(recipes, 'bg');
+  assert.match(html, /gtag\('config','AW-18278475994'\)/);
+  assert.match(html, /gtag\/js\?id=AW-18278475994/);
+  assert.match(html, /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
+});
