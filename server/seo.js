@@ -612,7 +612,8 @@ const FULL_RECIPE_STYLE = `
       .card img { height: auto; }
       .buy { border: 2px solid var(--accent); background: var(--card); margin: 32px 0; display: grid; gap: 18px; padding: 20px 18px; }
       @media (min-width: 640px) { .buy { grid-template-columns: 180px 1fr; align-items: start; } }
-      .buy img { width: 100%; max-width: 180px; height: auto; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+      .buy img { width: 120px; height: auto; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+      @media (min-width: 640px) { .buy img { width: 100%; } }
       .buy h2 { margin: 0 0 8px; }
       .buy ul { margin: 0 0 14px; padding-left: 20px; }
       .buy li { margin: 4px 0; }
