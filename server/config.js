@@ -1,4 +1,3 @@
-export const FREE_RECIPE_LIMIT = 12;
 
 export const FREE_RECIPE_IDS = [
   'BR-E001',
@@ -15,7 +14,18 @@ export const FREE_RECIPE_IDS = [
   'XM-C013',
   'PB-C038',
   'PB-C122',
+  // The new Lenten landing page (30.11.2026) shows six classics in full, so these three
+  // are open everywhere too.
+  'BR-C018',
+  'PB-C102',
+  'XM-C014',
 ];
+
+export const FREE_RECIPE_LIMIT = FREE_RECIPE_IDS.length;
+
+// "Постно меню за 7 дни": week 1 of the Lenten menu (7 dinners and the dessert) opens for
+// every signed-in account, without the trial. The other weeks stay in Premium.
+export const MENU_STARTER_WEEK = 0;
 
 export const STRIPE_PRICES = {
   monthly: process.env.STRIPE_PRICE_MONTHLY || 'price_1UZBGrDbRc9nb2mVCxePCUMc',

@@ -1,4 +1,5 @@
-import { FREE_RECIPE_IDS, MASTER_SHEET_CSV_URL } from './config.js';
+import { FREE_RECIPE_IDS, MASTER_SHEET_CSV_URL, MENU_STARTER_WEEK } from './config.js';
+import LENTEN_MENU from '../src/data/postno-menu.json' with { type: 'json' };
 // The Christmas and New Year recipes (Bulgarian only) live in the repository, not in the
 // master sheet, so they go live with a deploy. Same columns as the sheet. Imported (not
 // read from disk) so the function bundle includes the file.
@@ -359,12 +360,17 @@ function forLanguage(recipe, language) {
   return slim;
 }
 
-export async function catalogForAccess(hasPremium, language = null) {
+const starterWeek = LENTEN_MENU.weeks[MENU_STARTER_WEEK];
+export const MENU_STARTER_IDS = [...starterWeek.days, starterWeek.dessert];
+
+// signedIn: any account (no trial needed) also opens week 1 of the Lenten menu.
+export async function catalogForAccess(hasPremium, language = null, { signedIn = false } = {}) {
   const recipes = await loadMasterRecipes();
   if (hasPremium) return recipes.map((recipe) => forLanguage({ ...recipe, locked: false }, language));
-  const freeIds = new Set(FREE_RECIPE_IDS);
+  const openIds = [...new Set([...FREE_RECIPE_IDS, ...(signedIn ? MENU_STARTER_IDS : [])])];
+  const freeIds = new Set(openIds);
   const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
-  const freeRecipes = FREE_RECIPE_IDS
+  const freeRecipes = openIds
     .map((id) => byId.get(id))
     .filter(Boolean)
     .map((recipe) => forLanguage({ ...recipe, locked: false }, language));

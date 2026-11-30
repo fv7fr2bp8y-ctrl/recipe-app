@@ -10,14 +10,19 @@ const CLIENT_EVENTS = new Set([
   // Sign-up funnel on the server pages: a free recipe opened (its id in plan), the
   // sign-up box seen (once per visit) and its button pressed (plan: landing or recipe).
   'free_recipe_open', 'signup_form_view', 'signup_submit',
+  // The Lenten landing page's "Постно меню за 7 дни" box: an account made (or Google login)
+  // for the menu, before any trial. plan: email, google or google_login.
+  'menu_signup',
 ]);
-const FORM_PAGES = new Set(['landing', 'recipe']);
+const FORM_PAGES = new Set(['landing', 'recipe', 'menu']);
+const MENU_SIGNUP_PLANS = new Set(['email', 'google', 'google_login']);
 const RECIPE_ID = /^[A-Z]{2,4}-[A-Z]\d{3}$/;
 
 function eventPlan(name, plan) {
   if (name === 'menu_click') return MENU_PLANS.has(plan) ? plan : null;
   if (name === 'free_recipe_open') return RECIPE_ID.test(plan) ? plan : null;
   if (name === 'signup_form_view' || name === 'signup_submit') return FORM_PAGES.has(plan) ? plan : null;
+  if (name === 'menu_signup') return MENU_SIGNUP_PLANS.has(plan) ? plan : null;
   return null;
 }
 // The Lenten menu landing button says whether the Black Friday offer was on.

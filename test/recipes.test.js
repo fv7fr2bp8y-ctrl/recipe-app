@@ -31,26 +31,26 @@ global.fetch = async () => ({
   ].join('\n'),
 });
 
-test('free catalog exposes full details for 12 recipes only', async () => {
+test('free catalog exposes full details for the free recipes only', async () => {
   const { catalogForAccess } = await import('../server/recipes.js');
   const catalog = await catalogForAccess(false);
-  // 13 sheet rows plus the 14 festive recipes from server/data.
-  assert.equal(catalog.length, 27);
-  assert.equal(catalog.filter((recipe) => !recipe.locked).length, 12);
+  // 15 sheet rows plus the 14 festive recipes from server/data.
+  assert.equal(catalog.length, 29);
+  assert.equal(catalog.filter((recipe) => !recipe.locked).length, FREE_RECIPE_IDS.length);
   assert.deepEqual(catalog[0].ingredients, ['2 яйца', '1 щипка сол']);
   assert.deepEqual(catalog.filter((recipe) => !recipe.locked).map((recipe) => recipe.id), FREE_RECIPE_IDS);
-  assert.equal(catalog[12].locked, true);
-  assert.equal('ingredients' in catalog[12], false);
-  assert.equal('steps' in catalog[12], false);
-  assert.equal(catalog[12].teaserIngredients.length <= 3, true);
-  assert.equal(catalog[12].stepCount > 0, true);
-  assert.equal(Object.values(catalog[12].translations).every((t) => !('steps' in t) && !('ingredients' in t)), true);
+  assert.equal(catalog[FREE_RECIPE_IDS.length].locked, true);
+  assert.equal('ingredients' in catalog[FREE_RECIPE_IDS.length], false);
+  assert.equal('steps' in catalog[FREE_RECIPE_IDS.length], false);
+  assert.equal(catalog[FREE_RECIPE_IDS.length].teaserIngredients.length <= 3, true);
+  assert.equal(catalog[FREE_RECIPE_IDS.length].stepCount > 0, true);
+  assert.equal(Object.values(catalog[FREE_RECIPE_IDS.length].translations).every((t) => !('steps' in t) && !('ingredients' in t)), true);
 });
 
 test('premium catalog exposes every recipe', async () => {
   const { catalogForAccess } = await import('../server/recipes.js');
   const catalog = await catalogForAccess(true);
-  assert.equal(catalog.length, 27);
+  assert.equal(catalog.length, 29);
   const festive = catalog.filter((recipe) => recipe.id.startsWith('XM-'));
   assert.equal(festive.length, 14);
   assert.equal(festive.every((recipe) => recipe.availableLanguages.join() === 'bg' && recipe.collection === 'Празнично'), true);
@@ -75,4 +75,16 @@ test('catalog ordering keeps newer blocks first and mixes adjacent collections',
   assert.equal(ordered.slice(0, 12).every((recipe, index, list) => (
     index === 0 || recipe.collection !== list[index - 1].collection
   )), true);
+});
+
+test('a signed-in account without Premium also opens week 1 of the Lenten menu', async () => {
+  const { catalogForAccess, MENU_STARTER_IDS } = await import('../server/recipes.js');
+  assert.equal(MENU_STARTER_IDS.length, 8);
+  const guest = await catalogForAccess(false, null);
+  const signedIn = await catalogForAccess(false, null, { signedIn: true });
+  const open = (catalog) => catalog.filter((recipe) => !recipe.locked).map((recipe) => recipe.id);
+  assert.deepEqual(open(guest), FREE_RECIPE_IDS);
+  // Only the starter recipes that exist in this test sheet are added.
+  assert.deepEqual(open(signedIn).slice(0, FREE_RECIPE_IDS.length), FREE_RECIPE_IDS);
+  assert.equal(open(signedIn).every((id) => FREE_RECIPE_IDS.includes(id) || MENU_STARTER_IDS.includes(id)), true);
 });

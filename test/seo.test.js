@@ -47,16 +47,16 @@ test('recipe pages declare a localized category', () => {
   assert.match(renderRecipePage(recipe, [recipe], 'en'), /"recipeCategory":"Dinner"/);
 });
 
-test('lenten page puts the picks first, lists only plant-based recipes and marks the trial', () => {
+test('lenten page lists only plant-based recipes and marks the locked ones', () => {
   const make = (id, plantBased, locked, mealType = 'обяд') => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType, diets: { plantBased }, availableLanguages: ['bg', 'en'],
     translations: { bg: { title: `Рецепта ${id}` } }, locked,
   });
   const recipes = [make('PB-C900', true, false), make('BR-C001', false, false), make('PB-C128', true, true, 'вечеря')];
   const html = renderLentenPage(recipes, 'bg');
-  assert.match(html, /<h1>2 постни рецепти до Коледа<\/h1>/);
-  assert.match(html, /<form id="offer-form"/);
-  assert.match(html, /href="#proba"/);
+  assert.match(html, /<h1>Постни рецепти до Коледа<\/h1>/);
+  assert.match(html, /<form id="menu-form"/);
+  assert.match(html, /href="#menyu"/);
   assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postni-recepti"/);
   assert.match(html, /hreflang="en" href="https:\/\/tastemaster365\.com\/en\/lenten-recipes"/);
   assert.doesNotMatch(html, /hreflang="de"/);
@@ -139,19 +139,29 @@ test('a Bulgarian-only recipe is in the sitemap only in Bulgarian', () => {
   assert.match(xml, /\/bg\/praznichno-menu</);
 });
 
-test('the Bulgarian Lenten page opens with the Bulgarian classics, free ones first', () => {
+test('the Bulgarian Lenten page shows the classics in full and offers the 7-day menu without the trial', () => {
   const make = (id, locked) => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType: 'вечеря', diets: { plantBased: true }, availableLanguages: ['bg'],
-    translations: { bg: { title: `Рецепта ${id}` } }, locked,
+    servings: 4, time: 30, nutrition: { kcal: 400, protein: 10, carbs: 50, fat: 12 },
+    ...(locked ? {} : { ingredients: ['500 г боб'], steps: ['Свари боба.'] }),
+    translations: { bg: { title: `Рецепта ${id}`, ...(locked ? {} : { ingredients: ['500 г боб'], steps: ['Свари боба.'] }) } }, locked,
   });
-  const recipes = [make('PB-C140', true), make('PB-C122', false), make('XM-C013', false), make('XM-C014', true)];
+  const recipes = [make('PB-C140', true), make('PB-C122', false), make('XM-C013', false), make('XM-C014', false), make('PB-C038', false)];
   const html = renderLentenPage(recipes, 'bg');
-  const classics = html.split('class="grid classics"')[1].split('</div>')[0];
-  assert.ok(classics.indexOf('xm-c013') < classics.indexOf('pb-c122'));
-  assert.ok(classics.indexOf('pb-c122') < classics.indexOf('xm-c014'));
-  assert.doesNotMatch(classics, /pb-c140/);
-  assert.match(html, /Започни с 2-те безплатни/);
-  assert.match(html, /Още 2 рецепти/);
+  const full = [...html.matchAll(/<article class="full" id="r-([a-z0-9-]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(full, ['xm-c013', 'pb-c038', 'pb-c122', 'xm-c014']);
+  assert.match(html, /<li>500 г боб<\/li>/);
+  assert.match(html, /<li>Свари боба\.<\/li>/);
+  // The menu box comes after the third recipe, with week 1 of the menu.
+  assert.ok(html.indexOf('id="menyu"') > html.indexOf('id="r-pb-c122"'));
+  assert.ok(html.indexOf('id="menyu"') < html.indexOf('id="r-xm-c014"'));
+  assert.match(html, /Вземи постно меню <i>за 7 дни<\/i> до Коледа/);
+  assert.match(html, /Кокосов дал от червена леща със спанак/);
+  assert.match(html, /menu_signup/);
+  assert.match(html, /location\.href = '\/\?menu=postno&lang=bg'/);
+  // No trial and no Stripe step on this page.
+  assert.doesNotMatch(html, /billing\/checkout|offer-form|RVtTCIHNzbYdENrR7YtE/);
+  assert.doesNotMatch(html, /—/);
 });
 
 test('a Lenten recipe suggests only Lenten recipes', () => {
@@ -202,10 +212,14 @@ test('recipe pages show calories per serving and declare them for Google', () =>
   assert.match(renderRecipePage(recipe, [recipe], 'en'), /about 298 kcal per serving/);
 });
 
-test('landing pages carry the Google Ads tag and report the trial before leaving', () => {
+test('landing pages carry the Google Ads tag; free recipe pages report the trial before leaving', () => {
   const recipes = [{ id: 'PB-C900', title: 'x', image: 'https://example.com/a.jpg', diets: { plantBased: true }, translations: { bg: { title: 'x' } }, locked: true }];
   const html = renderLentenPage(recipes, 'bg');
   assert.match(html, /gtag\('config','AW-18278475994'\)/);
   assert.match(html, /gtag\/js\?id=AW-18278475994/);
-  assert.match(html, /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
+  const free = {
+    id: 'BR-C902', title: 'Тест', image: 'https://example.com/a.jpg', ingredients: ['1'], steps: ['a'],
+    translations: { bg: { title: 'Тест', ingredients: ['1'], steps: ['a'] } },
+  };
+  assert.match(renderRecipePage(free, [free], 'bg'), /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
 });

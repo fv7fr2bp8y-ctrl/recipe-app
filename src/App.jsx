@@ -408,6 +408,7 @@ function RecipeApp() {
             <LentenMenu
               recipes={recipes}
               unlocked={premiumActive}
+              signedIn={Boolean(account.user)}
               onOpenRecipe={openRecipe}
               onTrial={askForTrial}
               onBack={() => openMenu(null)}

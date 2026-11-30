@@ -13,7 +13,7 @@ export default async function handler(req, res) {
     const entitlement = user ? await getEntitlement(user.id) : null;
     const premium = isAdmin || entitlementIsActive(entitlement);
     const language = CATALOG_LANGUAGES.includes(req.query?.lang) ? req.query.lang : null;
-    const recipes = await catalogForAccess(premium, language);
+    const recipes = await catalogForAccess(premium, language, { signedIn: Boolean(user) });
     res.setHeader('Cache-Control', 'private, no-store');
     return res.status(200).json({ recipes, premium, freeLimit: FREE_RECIPE_LIMIT });
   } catch (error) {

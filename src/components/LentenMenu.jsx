@@ -118,8 +118,12 @@ export function ShoppingList({
   );
 }
 
+// Week 1 opens for every signed-in account (server/config.js MENU_STARTER_WEEK): the
+// "Постно меню за 7 дни" from the Lenten landing page. The trial is offered from there.
+const STARTER_WEEK = 0;
+
 export default function LentenMenu({
-  recipes, unlocked, onOpenRecipe, onTrial, onBack, language,
+  recipes, unlocked, signedIn = false, onOpenRecipe, onTrial, onBack, language,
 }) {
   const [tab, setTab] = useState(0);
   const byId = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe])), [recipes]);
@@ -130,9 +134,11 @@ export default function LentenMenu({
     ? MENU.badni.dishes.map((id, index) => ({ label: `Ястие ${index + 1}`, id }))
     : [...week.days.map((id, index) => ({ label: DAYS[index], id })), { label: 'Десерт на седмицата', id: week.dessert }];
   const list = badni ? MENU.badni.shopping : week.shopping;
+  const starter = signedIn && tab === STARTER_WEEK;
+  const tabOpen = unlocked || starter;
   const open = (id) => {
     const recipe = byId.get(id) || { id, ...CARDS[id] };
-    return unlocked ? onOpenRecipe(recipe) : onTrial(recipe);
+    return tabOpen ? onOpenRecipe(recipe) : onTrial(recipe);
   };
 
   return (
@@ -157,6 +163,14 @@ export default function LentenMenu({
           >
             Свали за печат (PDF)
           </a>
+        ) : signedIn ? (
+          <div className="mt-4 max-w-2xl border border-[#fdba74]/60 px-4 py-3">
+            <p className="text-sm font-semibold text-[#fdba74]">Седмица 1 е твоя: 7 вечери, десерт и списък за пазаруване.</p>
+            <p className="mt-1 text-sm text-[#cfe5e3]">Седмици 2, 3 и 4 и 9-те ястия за Бъдни вечер са в Premium.</p>
+            <button type="button" onClick={() => onTrial(null)} className="mt-3 bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700">
+              Отключи всичко: 7 дни безплатно, без карта
+            </button>
+          </div>
         ) : (
           <div className="mt-4">
             {promo && <p className="mb-2 text-sm font-semibold text-[#fdba74]">{promoCopy(language).badge}: {promoCopy(language).headline}</p>}
@@ -186,14 +200,14 @@ export default function LentenMenu({
         {dishes.map(({ label, id }) => {
           const card = CARDS[id];
           const recipe = card ? { id, ...card } : null;
-          return <DishCard key={id} label={label} recipe={recipe} locked={!unlocked} onOpen={open} />;
+          return <DishCard key={id} label={label} recipe={recipe} locked={!tabOpen} onOpen={open} />;
         })}
       </div>
 
       <h2 className="mt-8 font-serif text-xl font-bold text-[#144547]">
         Списък за пазаруване · {TABS[tab]}
       </h2>
-      <ShoppingList tabIndex={tab} list={list} unlocked={unlocked} onTrial={() => onTrial(null)} />
+      <ShoppingList tabIndex={tab} list={list} unlocked={tabOpen} onTrial={() => onTrial(null)} />
     </section>
   );
 }
