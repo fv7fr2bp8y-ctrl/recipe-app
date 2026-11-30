@@ -566,8 +566,10 @@ const FULL_RECIPE_STYLE = `
       .l-hero { margin: 20px 0 4px; }
       .l-hero h1 { margin: 0 0 8px; }
       .l-hero .lead { margin: 0 0 14px; }
-      .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
-      .jump a { display: inline-block; font-size: 14px; border: 1px solid var(--line); background: var(--card); padding: 4px 12px; border-radius: 999px; text-decoration: none; }
+      .jump { display: flex; gap: 8px; margin: 0 -16px 8px; padding: 0 16px 4px; list-style: none; overflow-x: auto; }
+      .jump li { flex: none; }
+      .jump a { display: inline-block; white-space: nowrap; font-size: 14px; border: 1px solid var(--line); background: var(--card); padding: 4px 12px; border-radius: 999px; text-decoration: none; }
+      @media (min-width: 720px) { .jump { flex-wrap: wrap; overflow: visible; margin: 0 0 8px; padding: 0; } }
       .menu-cta { display: inline-block; margin: 6px 0 0; color: var(--accent-dark); font-weight: 600; font-size: 15px; }
       .full { background: var(--card); border: 1px solid var(--line); margin: 28px 0; }
       .full > img { width: 100%; height: auto; aspect-ratio: 3 / 2; max-height: 440px; object-fit: cover; display: block; background: var(--line); }
@@ -585,8 +587,9 @@ const FULL_RECIPE_STYLE = `
       .menu7 h2 { margin: 6px 0 8px; color: #fffaf2; font-size: clamp(24px, 4.5vw, 30px); line-height: 1.2; }
       .menu7 h2 i { color: #fdba74; }
       .menu7 > p { margin: 0 0 14px; color: #cfe5e3; }
-      .days { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0 0 18px; padding: 0; list-style: none; }
-      @media (min-width: 640px) { .days { grid-template-columns: repeat(4, 1fr); } }
+      .days { display: flex; gap: 8px; margin: 0 -18px 18px; padding: 0 18px 6px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; }
+      .days li { flex: 0 0 136px; scroll-snap-align: start; }
+      @media (min-width: 640px) { .days { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0 0 18px; padding: 0; } }
       .days li { background: rgba(255,255,255,.07); }
       .days img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; display: block; }
       .days span { display: block; padding: 6px 8px 8px; font-size: 13px; line-height: 1.3; }
