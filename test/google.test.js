@@ -20,10 +20,10 @@ test('Google sign-in accepts only verified tokens issued for our client', async 
 });
 
 test('the sign-up box offers Google only when a client is set', async () => {
-  const { renderLentenPage } = await import('../server/seo.js');
-  const recipes = [{ id: 'PB-C900', title: 'x', image: 'https://example.com/a.jpg', diets: { plantBased: true }, translations: { bg: { title: 'x' } }, locked: true }];
-  assert.doesNotMatch(renderLentenPage(recipes, 'bg'), /id="g-sign"/);
+  const { renderRecipePage } = await import('../server/seo.js');
+  const free = { id: 'BR-C902', title: 'x', image: 'https://example.com/a.jpg', ingredients: ['1'], steps: ['a'], translations: { bg: { title: 'x', ingredients: ['1'], steps: ['a'] } } };
+  assert.doesNotMatch(renderRecipePage(free, [free], 'bg'), /id="g-sign"/);
   process.env.VITE_GOOGLE_CLIENT_ID = 'cid.apps.googleusercontent.com';
-  assert.match(renderLentenPage(recipes, 'bg'), /id="g-sign" data-client="cid\.apps\.googleusercontent\.com"/);
+  assert.match(renderRecipePage(free, [free], 'bg'), /id="g-sign" data-client="cid\.apps\.googleusercontent\.com"/);
   delete process.env.VITE_GOOGLE_CLIENT_ID;
 });

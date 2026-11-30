@@ -6,9 +6,7 @@ import { TOPICS, findTopic, topicPath } from './topics.js';
 import { photo, PHOTO } from '../src/photo.js';
 import FESTIVE_MENU from '../src/data/praznichno-menu.json' with { type: 'json' };
 import LENTEN_MENU from '../src/data/postno-menu.json' with { type: 'json' };
-import MENU_CARDS from '../src/data/postno-menu-cards.json' with { type: 'json' };
-import { MENU_STARTER_WEEK } from './config.js';
-import { MENU_SALE, MENU_SALE_PRICE } from './menuSale.js';
+import { MENU_SALE } from './menuSale.js';
 import {
   FESTIVE_PATH, LENTEN_LANGUAGES, LENTEN_PATHS, MENU_PATH, SEO_LANGUAGES, hubPath, recipePath,
 } from '../src/seo-url.js';
@@ -555,13 +553,9 @@ ${googleClientId() ? `        <div class="gsign" id="g-sign" data-client="${esc(
 `;
 }
 
-// ---- /bg/postni-recepti for Google Ads (30.11.2026): give first, ask later ----
-// Six whole recipes on the page, no account. Then "Постно меню за 7 дни до Коледа" (week 1 of
-// the Lenten menu) for an account by Google or e-mail, without the trial. The trial is offered
-// in the app, from the menu (weeks 2 to 4 and Christmas Eve).
+// ---- /bg/postni-recepti for Google Ads (30.11.2026): as simple as it gets ----
+// Six whole recipes, no account and no offer; one button to the app's Lenten recipes.
 export const LANDING_FULL_IDS = ['XM-C013', 'PB-C038', 'PB-C122', 'BR-C018', 'PB-C102', 'XM-C014'];
-const MENU_DAYS = ['Понеделник', 'Вторник', 'Сряда', 'Четвъртък', 'Петък', 'Събота', 'Неделя'];
-const MENU_APP = '/?menu=postno&lang=bg';
 
 const FULL_RECIPE_STYLE = `
       .l-hero { margin: 20px 0 4px; }
@@ -571,7 +565,6 @@ const FULL_RECIPE_STYLE = `
       .jump li { flex: none; }
       .jump a { display: inline-block; white-space: nowrap; font-size: 14px; border: 1px solid var(--line); background: var(--card); padding: 4px 12px; border-radius: 999px; text-decoration: none; }
       @media (min-width: 720px) { .jump { flex-wrap: wrap; overflow: visible; margin: 0 0 8px; padding: 0; } }
-      .menu-cta { display: inline-block; margin: 6px 0 0; color: var(--accent-dark); font-weight: 600; font-size: 15px; }
       .full { background: var(--card); border: 1px solid var(--line); margin: 28px 0; }
       .full > img { width: 100%; height: auto; aspect-ratio: 3 / 2; max-height: 440px; object-fit: cover; display: block; background: var(--line); }
       .full .in { padding: 4px 18px 18px; }
@@ -583,47 +576,9 @@ const FULL_RECIPE_STYLE = `
       .full ol.steps { margin: 0; }
       .full .open { font-size: 14px; color: var(--muted); }
       @media (min-width: 720px) { .full .cols { display: grid; grid-template-columns: 2fr 3fr; gap: 28px; } }
-      .menu7 { background: #144547; color: #fffaf2; padding: 22px 18px; margin: 32px 0; }
-      .menu7 .kick { margin: 0; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: #fdba74; font-weight: 600; }
-      .menu7 h2 { margin: 6px 0 8px; color: #fffaf2; font-size: clamp(24px, 4.5vw, 30px); line-height: 1.2; }
-      .menu7 h2 i { color: #fdba74; }
-      .menu7 > p { margin: 0 0 14px; color: #cfe5e3; }
-      .days { display: flex; gap: 8px; margin: 0 -18px 18px; padding: 0 18px 6px; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; }
-      .days li { flex: 0 0 136px; scroll-snap-align: start; }
-      @media (min-width: 640px) { .days { display: grid; grid-template-columns: repeat(4, 1fr); overflow: visible; margin: 0 0 18px; padding: 0; } }
-      .days li { background: rgba(255,255,255,.07); }
-      .days img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; display: block; }
-      .days span { display: block; padding: 6px 8px 8px; font-size: 13px; line-height: 1.3; }
-      .days b { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #fdba74; }
-      .menu7 .get { background: #fffaf2; color: var(--ink); padding: 16px; max-width: 460px; }
-      .menu7 .get h3 { font: 700 18px Georgia, serif; margin: 0 0 10px; }
-      .menu7 form { display: grid; gap: 10px; }
-      .menu7 label { font-size: 14px; color: var(--muted); }
-      .menu7 input { display: block; width: 100%; margin-top: 4px; font: inherit; padding: 12px; border: 1px solid #d6d3d1; background: #fff; }
-      .menu7 button { font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--accent); color: #fff; border: 0; padding: 14px 18px; cursor: pointer; }
-      .menu7 button:hover { background: var(--accent-dark); }
-      .menu7 button[disabled] { opacity: .6; cursor: default; }
-      .menu7 .note { font-size: 13px; color: var(--muted); margin: 0; }
-      .menu7 .err { color: #b91c1c; font-size: 14px; margin: 0; }
-      .menu7 #g-btn { min-height: 44px; }
-      .menu7 .or { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px; font-size: 13px; color: var(--muted); }
-      .menu7 .or::before, .menu7 .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+      .more-app { text-align: center; margin: 8px 0 32px; }
       .card { position: relative; }
-      .card img { height: auto; }
-      .buy { border: 2px solid var(--accent); background: var(--card); margin: 32px 0; display: grid; gap: 18px; padding: 20px 18px; }
-      @media (min-width: 640px) { .buy { grid-template-columns: 180px 1fr; align-items: start; } }
-      .buy img { width: 120px; height: auto; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
-      @media (min-width: 640px) { .buy img { width: 100%; } }
-      .buy h2 { margin: 0 0 8px; }
-      .buy ul { margin: 0 0 14px; padding-left: 20px; }
-      .buy li { margin: 4px 0; }
-      .buy .price { font: 700 30px Georgia, serif; color: var(--ink); margin: 0 0 4px; }
-      .buy .price s { font-size: 18px; color: var(--muted); font-weight: 400; margin-left: 6px; }
-      .buy button { font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--accent); color: #fff; border: 0; padding: 14px 22px; cursor: pointer; width: 100%; max-width: 360px; }
-      .buy button:hover { background: var(--accent-dark); }
-      .buy button[disabled] { opacity: .6; cursor: default; }
-      .buy .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
-      .buy .err { color: #b91c1c; font-size: 14px; margin: 8px 0 0; }`;
+      .card img { height: auto; }`;
 
 function fullRecipe(source, messages) {
   const recipe = localizeRecipe(source, 'bg');
@@ -650,165 +605,22 @@ function fullRecipe(source, messages) {
 `;
 }
 
-function menuOffer() {
-  const week = LENTEN_MENU.weeks[MENU_STARTER_WEEK];
-  const days = week.days.map((id, index) => ({ label: MENU_DAYS[index], id }))
-    .concat({ label: 'Десерт', id: week.dessert })
-    .filter(({ id }) => MENU_CARDS[id]);
-  return `      <section class="menu7" id="menyu">
-        <p class="kick">Коледни пости · до 24 декември</p>
-        <h2>Вземи постно меню <i>за 7 дни</i> до Коледа</h2>
-        <p>7 постни вечери и десерт, със списък за пазаруване с количества за цялата седмица. Безплатно, без карта.</p>
-        <ul class="days">${days.map(({ label, id }) => `<li><img src="${esc(MENU_CARDS[id].image)}" alt="" width="300" height="200" loading="lazy" /><span><b>${esc(label)}</b>${esc(MENU_CARDS[id].title)}</span></li>`).join('')}</ul>
-        <div class="get">
-          <h3>Къде да ти го запазим?</h3>
-${googleClientId() ? `          <div id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
-` : ''}          <form id="menu-form" novalidate>
-            <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
-            <label>Парола, за да го отваряш пак (поне 8 знака)<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
-            <button type="submit">Вземи менюто</button>
-            <p class="err" id="menu-err" role="alert" hidden></p>
-            <p class="note">Без карта и без плащане. Менюто остава в профила ти, на телефона и на компютъра. Имаш профил? <a href="${MENU_APP}">Влез</a>.</p>
-          </form>
-        </div>
-      </section>
-`;
-}
 
-// The menu sign-up: account (Google or e-mail), then the app with the menu. No trial here.
-// Counts: signup_form_view and signup_submit (plan "menu") and menu_signup (how they signed up).
-const MENU_LEAD_SCRIPT = `<script>
-(function () {
-  var form = document.getElementById('menu-form');
-  if (!form) return;
-  var err = document.getElementById('menu-err');
-  function attribution() { try { return JSON.parse(localStorage.getItem('tm_attribution') || 'null'); } catch (e) { return null; } }
-  function ev(name, plan) {
-    try { return fetch('/api/events', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, plan: plan, attribution: attribution() }) }).catch(function () {}); } catch (x) { return Promise.resolve(); }
-  }
-  if ('IntersectionObserver' in window) {
-    var seen = new IntersectionObserver(function (entries) {
-      if (!entries.some(function (e) { return e.isIntersecting; })) return;
-      seen.disconnect();
-      try { if (sessionStorage.getItem('tm-menu-seen')) return; sessionStorage.setItem('tm-menu-seen', '1'); } catch (x) {}
-      ev('signup_form_view', 'menu');
-    });
-    seen.observe(form);
-  }
-  function post(url, body) {
-    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); });
-  }
-  function fail(html) { err.innerHTML = html; err.hidden = false; form.querySelector('button').disabled = false; }
-  function toMenu(how) {
-    var go = function () { location.href = '${MENU_APP}'; };
-    var t = setTimeout(go, 1500);
-    ev('menu_signup', how).then(function () { clearTimeout(t); go(); });
-  }
-  form.addEventListener('submit', function (e) {
-    e.preventDefault();
-    ev('signup_submit', 'menu');
-    err.hidden = true;
-    form.querySelector('button').disabled = true;
-    post('/api/auth/register', { email: form.email.value, password: form.password.value, attribution: attribution() }).then(function (reg) {
-      if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="${MENU_APP}">Влез оттук</a>.');
-      if (!reg.ok) return fail((reg.data.error && reg.data.error.message) || reg.data.message || 'Профилът не можа да бъде създаден. Опитай пак.');
-      toMenu('email');
-    }).catch(function () { fail('Няма връзка. Опитай пак.'); });
-  });
-  var g = document.getElementById('g-sign');
-  if (g && !window.tmPlay) {
-    g.hidden = false;
-    var gs = document.createElement('script');
-    gs.src = 'https://accounts.google.com/gsi/client';
-    gs.async = true;
-    gs.onload = function () {
-      google.accounts.id.initialize({ client_id: g.getAttribute('data-client'), ux_mode: 'popup', callback: function (r) {
-        ev('signup_submit', 'menu');
-        err.hidden = true;
-        post('/api/auth/session', { credential: r.credential, attribution: attribution() }).then(function (res) {
-          if (!res.ok) return fail((res.data.error && res.data.error.message) || res.data.message || 'Входът с Google не успя. Опитай пак.');
-          toMenu(res.data.created ? 'google' : 'google_login');
-        }).catch(function () { fail('Няма връзка. Опитай пак.'); });
-      } });
-      var box = document.getElementById('g-btn');
-      google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, box.offsetWidth || 300) });
-    };
-    document.head.appendChild(gs);
-  }
-})();
-</script>`;
 
-// The one-time purchase (server/menuSale.js): the whole menu as a PDF for 2,99 €.
-function buySection() {
-  return `      <section class="buy" id="kupi">
-        <img src="/postno-menu/p-01.jpg" alt="Корица: Постно меню до Коледа" width="180" height="255" loading="lazy" />
-        <div>
-          <h2>Цялото постно меню до Коледа</h2>
-          <ul>
-            <li>4 седмици по 7 постни вечери и десерт</li>
-            <li>Списък за пазаруване с количества за всяка седмица</li>
-            <li>9 ястия за Бъдни вечер</li>
-            <li>PDF за печат и за телефона, веднага след плащането</li>
-          </ul>
-          <p class="price">${MENU_SALE_PRICE}</p>
-          <button type="button" id="buy-menu">Купи менюто за ${MENU_SALE_PRICE}</button>
-          <p class="err" id="buy-err" role="alert" hidden></p>
-          <p class="note">Еднократно плащане, без абонамент. Плащаш с карта, Apple Pay или Google Pay през Stripe. Разписката идва на имейла ти.</p>
-        </div>
-      </section>
-`;
-}
 
-// Counts: signup_form_view with plan "buy" (the box seen), checkout_start on the server,
-// then "paid" from the Stripe webhook (with the ad click, for the Google Ads upload).
-const BUY_SCRIPT = `<script>
-(function () {
-  var button = document.getElementById('buy-menu');
-  if (!button) return;
-  var err = document.getElementById('buy-err');
-  function attribution() { try { return JSON.parse(localStorage.getItem('tm_attribution') || 'null'); } catch (e) { return null; } }
-  function consent() { try { return localStorage.getItem('tm_consent'); } catch (e) { return null; } }
-  if ('IntersectionObserver' in window) {
-    var seen = new IntersectionObserver(function (entries) {
-      if (!entries.some(function (e) { return e.isIntersecting; })) return;
-      seen.disconnect();
-      try { if (sessionStorage.getItem('tm-buy-seen')) return; sessionStorage.setItem('tm-buy-seen', '1'); } catch (x) {}
-      try { fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'signup_form_view', plan: 'buy', attribution: attribution() }) }); } catch (x) {}
-    });
-    seen.observe(button);
-  }
-  button.addEventListener('click', function () {
-    button.disabled = true;
-    err.hidden = true;
-    fetch('/api/billing/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: '${MENU_SALE.product}', attribution: attribution(), consent: consent() }) })
-      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
-      .then(function (r) {
-        if (r.ok && r.data.url) { location.href = r.data.url; return; }
-        throw new Error('checkout');
-      })
-      .catch(function () { err.textContent = 'Плащането не се отвори. Опитай пак.'; err.hidden = false; button.disabled = false; });
-  });
-})();
-</script>`;
 
-function landingBody({ lenten, card, ordered, count, meals, copy, messages }) {
+const LENTEN_APP_LINK = '/?diet=plantBased&lang=bg';
+
+function landingBody({ lenten, messages }) {
   const byId = (id) => lenten.find((recipe) => recipe.id.toUpperCase() === id);
   const full = LANDING_FULL_IDS.map(byId).filter((recipe) => recipe && !recipe.locked);
-  const fullIds = new Set(full.map((recipe) => recipe.id));
-  const rest = ordered.filter((recipe) => !fullIds.has(recipe.id));
-  const split = Math.min(3, full.length);
   return `      <section class="l-hero">
         <h1>Постни рецепти до Коледа</h1>
         <p class="lead">${full.length} български постни класики, цели, с продукти и стъпки. Без месо, мляко и яйца. Без регистрация, готви още днес.</p>
         <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
-        <a class="menu-cta" href="#menyu">Искаш план за цялата седмица? Вземи постно меню за 7 дни ↓</a>
       </section>
-${full.slice(0, split).map((recipe) => fullRecipe(recipe, messages)).join('')}${menuOffer()}${full.slice(split).map((recipe) => fullRecipe(recipe, messages)).join('')}${buySection()}${FESTIVE_TEASER}${topicLinks()}      <h2>${esc(copy.all)} (${count})</h2>
-      <div class="filters" role="group" aria-label="${esc(copy.filterLabel)}"><button type="button" data-meal="" aria-pressed="true">${esc(copy.filterAll)} · ${count}</button>${meals.map(([key, total]) => `<button type="button" data-meal="${esc(key)}" aria-pressed="false">${esc(MEAL_TYPES[key].bg)} · ${total}</button>`).join('')}</div>
-      <div class="grid" id="all">${[...full, ...rest].map(card).join('')}</div>
-      <a class="cta" href="#kupi">Цялото меню до Коледа за ${MENU_SALE_PRICE}</a>
-${LENTEN_FILTER_SCRIPT}${MENU_LEAD_SCRIPT}${BUY_SCRIPT}`;
+${full.map((recipe) => fullRecipe(recipe, messages)).join('')}      <p class="more-app"><a class="cta" href="${LENTEN_APP_LINK}">Още постни рецепти в приложението</a></p>
+`;
 }
 
 export function renderLentenPage(recipes, language) {
@@ -838,7 +650,7 @@ export function renderLentenPage(recipes, language) {
     return `<a class="card" data-meal="${esc(mealKey(source))}" href="${esc(recipePath(recipe, language))}">${tag}<img src="${esc(photo(recipe.image, PHOTO.card))}" alt="" loading="lazy" width="400" height="300" /><span>${esc(recipe.title)}</span></a>`;
   };
   const premiumLink = `/?premium=1&lang=${language}`;
-  const body = language === 'bg' ? landingBody({ lenten, card, ordered, count, meals, copy, messages }) : `      <h1>${esc(copy.title)}</h1>
+  const body = language === 'bg' ? landingBody({ lenten, messages }) : `      <h1>${esc(copy.title)}</h1>
       <p class="lead">${esc(fill(copy.lead, { count }))}</p>
       <section class="box">
         <div class="label">Premium</div>

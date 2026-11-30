@@ -47,7 +47,7 @@ test('recipe pages declare a localized category', () => {
   assert.match(renderRecipePage(recipe, [recipe], 'en'), /"recipeCategory":"Dinner"/);
 });
 
-test('lenten page lists only plant-based recipes and marks the locked ones', () => {
+test('lenten pages list only plant-based recipes; the Bulgarian one is six recipes and one button', () => {
   const make = (id, plantBased, locked, mealType = 'обяд') => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType, diets: { plantBased }, availableLanguages: ['bg', 'en'],
     translations: { bg: { title: `Рецепта ${id}` } }, locked,
@@ -55,17 +55,14 @@ test('lenten page lists only plant-based recipes and marks the locked ones', () 
   const recipes = [make('PB-C900', true, false), make('BR-C001', false, false), make('PB-C128', true, true, 'вечеря')];
   const html = renderLentenPage(recipes, 'bg');
   assert.match(html, /<h1>Постни рецепти до Коледа<\/h1>/);
-  assert.match(html, /<form id="menu-form"/);
-  assert.match(html, /href="#menyu"/);
+  assert.match(html, /href="\/\?diet=plantBased&lang=bg">Още постни рецепти в приложението</);
   assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postni-recepti"/);
   assert.match(html, /hreflang="en" href="https:\/\/tastemaster365\.com\/en\/lenten-recipes"/);
   assert.doesNotMatch(html, /hreflang="de"/);
-  assert.doesNotMatch(html, /BR-C001/i);
-  assert.match(html, /Всички постни рецепти \(2\)/);
-  assert.match(html, /Premium · 7 дни безплатно/);
-  assert.match(renderLentenPage(recipes, 'en'), /\?premium=1&amp;lang=en/);
-  const allGrid = html.split('id="all"')[1];
-  assert.ok(allGrid.indexOf('pb-c128') < allGrid.indexOf('pb-c900'));
+  const en = renderLentenPage(recipes, 'en');
+  assert.match(en, /\?premium=1&amp;lang=en/);
+  assert.doesNotMatch(en, /BR-C001/i);
+  assert.match(en, /All Lenten recipes \(2\)/);
   const urls = [...renderSitemap(recipes).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.ok(urls.includes('https://tastemaster365.com/bg/postni-recepti'));
   assert.ok(urls.includes('https://tastemaster365.com/en/lenten-recipes'));
@@ -116,7 +113,6 @@ test('the Bulgarian topic pages are complete, linked and in the sitemap', async 
   assert.doesNotMatch(html, /<li><a href="\/bg\/postni-supi">/);
   assert.equal(renderTopicPage(recipes, 'nyama-takava'), null);
   assert.match(renderMenuPage(), /href="\/bg\/postni-supi"/);
-  assert.match(renderLentenPage([], 'bg'), /href="\/bg\/postni-salati"/);
 });
 
 test('the festive menu page lists all three holidays and links to the trial', () => {
@@ -139,7 +135,7 @@ test('a Bulgarian-only recipe is in the sitemap only in Bulgarian', () => {
   assert.match(xml, /\/bg\/praznichno-menu</);
 });
 
-test('the Bulgarian Lenten page shows the classics in full and offers the 7-day menu without the trial', () => {
+test('the Bulgarian Lenten page shows the classics in full, with no menu, offer or sign-up', () => {
   const make = (id, locked) => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType: 'вечеря', diets: { plantBased: true }, availableLanguages: ['bg'],
     servings: 4, time: 30, nutrition: { kcal: 400, protein: 10, carbs: 50, fat: 12 },
@@ -152,20 +148,7 @@ test('the Bulgarian Lenten page shows the classics in full and offers the 7-day 
   assert.deepEqual(full, ['xm-c013', 'pb-c038', 'pb-c122', 'xm-c014']);
   assert.match(html, /<li>500 г боб<\/li>/);
   assert.match(html, /<li>Свари боба\.<\/li>/);
-  // The menu box comes after the third recipe, with week 1 of the menu.
-  assert.ok(html.indexOf('id="menyu"') > html.indexOf('id="r-pb-c122"'));
-  assert.ok(html.indexOf('id="menyu"') < html.indexOf('id="r-xm-c014"'));
-  assert.match(html, /Вземи постно меню <i>за 7 дни<\/i> до Коледа/);
-  assert.match(html, /Кокосов дал от червена леща със спанак/);
-  assert.match(html, /menu_signup/);
-  assert.match(html, /location\.href = '\/\?menu=postno&lang=bg'/);
-  // No trial on this page; the only payment is the one-time menu, after the recipes.
-  assert.doesNotMatch(html, /offer-form|RVtTCIHNzbYdENrR7YtE|plan: 'yearly'/);
-  assert.match(html, /<section class="buy" id="kupi">/);
-  assert.match(html, /Купи менюто за 2,99 €/);
-  assert.match(html, /product: 'postno-menu'/);
-  assert.ok(html.indexOf('id="kupi"') > html.indexOf('id="r-xm-c014"'));
-  assert.ok(html.indexOf('id="kupi"') < html.indexOf('id="all"'));
+  assert.doesNotMatch(html, /menyu|kupi|меню|<form|billing\/checkout|RVtTCIHNzbYdENrR7YtE/i);
   assert.doesNotMatch(html, /—/);
 });
 

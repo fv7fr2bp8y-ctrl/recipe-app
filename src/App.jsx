@@ -86,7 +86,10 @@ function RecipeApp() {
   const [category, setCategory] = useState(ALL_FILTER);
   const [difficulty, setDifficulty] = useState(ALL_FILTER);
   const [country, setCountry] = useState(ALL_FILTER);
-  const [dietFilters, setDietFilters] = useState({});
+  // ?diet=plantBased (the Lenten landing page's button) opens the catalog on Lenten recipes.
+  const [dietFilters, setDietFilters] = useState(() => (
+    new URLSearchParams(window.location.search).get('diet') === 'plantBased' ? { plantBased: true } : {}
+  ));
   const [section, setSection] = useState(ALL_FILTER);
   const [viewRecipeId, setViewRecipeId] = useState(() => new URLSearchParams(window.location.search).get('recipe'));
   // ?premium=1 (from the landing pages) opens the subscription dialog right away.
