@@ -159,8 +159,13 @@ test('the Bulgarian Lenten page shows the classics in full and offers the 7-day 
   assert.match(html, /Кокосов дал от червена леща със спанак/);
   assert.match(html, /menu_signup/);
   assert.match(html, /location\.href = '\/\?menu=postno&lang=bg'/);
-  // No trial and no Stripe step on this page.
-  assert.doesNotMatch(html, /billing\/checkout|offer-form|RVtTCIHNzbYdENrR7YtE/);
+  // No trial on this page; the only payment is the one-time menu, after the recipes.
+  assert.doesNotMatch(html, /offer-form|RVtTCIHNzbYdENrR7YtE|plan: 'yearly'/);
+  assert.match(html, /<section class="buy" id="kupi">/);
+  assert.match(html, /Купи менюто за 2,99 €/);
+  assert.match(html, /product: 'postno-menu'/);
+  assert.ok(html.indexOf('id="kupi"') > html.indexOf('id="r-xm-c014"'));
+  assert.ok(html.indexOf('id="kupi"') < html.indexOf('id="all"'));
   assert.doesNotMatch(html, /—/);
 });
 
@@ -222,4 +227,14 @@ test('landing pages carry the Google Ads tag; free recipe pages report the trial
     translations: { bg: { title: 'Тест', ingredients: ['1'], steps: ['a'] } },
   };
   assert.match(renderRecipePage(free, [free], 'bg'), /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
+});
+
+test('the thank-you page shows the PDF only for a paid menu and is not indexed', async () => {
+  const { renderMenuThanks } = await import('../server/seo.js');
+  const paid = renderMenuThanks({ paid: true });
+  assert.match(paid, /Отвори менюто \(PDF\)/);
+  assert.match(paid, /name="robots" content="noindex"/);
+  const unpaid = renderMenuThanks(null);
+  assert.doesNotMatch(unpaid, /drive\.google\.com/);
+  assert.match(unpaid, /още не е потвърдено/);
 });

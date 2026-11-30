@@ -8,6 +8,7 @@ import { STRIPE_PRICES, TRIAL_DAYS } from '../../server/config.js';
 import { playSubscriptionId, verifyPlayPurchase } from '../../server/play.js';
 import { attributionMetadata, sanitizeAttribution } from '../../server/attribution.js';
 import { PROMO, promoActive } from '../../src/promo.js';
+import { MENU_SALE, createMenuCheckout } from '../../server/menuSale.js';
 
 async function linkPlayPurchase(res, userId, entitlement, purchaseToken) {
   if (typeof purchaseToken !== 'string' || !purchaseToken || purchaseToken.length > 4096) {
@@ -57,11 +58,24 @@ export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') return methodNotAllowed(res, ['GET', 'POST']);
   try {
     const sessionUser = await getSession(req);
+    const body = req.method === 'POST' ? await readJson(req).catch(() => ({})) : {};
+    // One-time purchase of the Lenten menu: no account needed.
+    if (req.method === 'POST' && body.product === MENU_SALE.product) {
+      const user = sessionUser ? await getUser(sessionUser.id) : null;
+      const attribution = sanitizeAttribution(user?.attribution) || sanitizeAttribution(body.attribution);
+      const checkout = await createMenuCheckout(stripe(), {
+        origin: getOrigin(req), attribution, consent: body.consent, user,
+      });
+      await recordFunnelEvent({
+        name: 'checkout_start', plan: MENU_SALE.product, userId: user?.id || null, attribution,
+      }).catch(() => {});
+      return res.status(200).json({ url: checkout.url });
+    }
     if (!sessionUser) return jsonError(res, 401, 'authentication_required', 'Sign in before subscribing.');
     if (req.method === 'GET') return await checkoutSummary(req, res, sessionUser.id);
     const {
       plan: requestedPlan, provider, purchaseToken, attribution: rawAttribution, consent,
-    } = await readJson(req).catch(() => ({}));
+    } = body;
     const entitlement = await getEntitlement(sessionUser.id);
     if (provider === 'play') return await linkPlayPurchase(res, sessionUser.id, entitlement, purchaseToken);
     const plan = requestedPlan === 'yearly' ? 'yearly' : 'monthly';

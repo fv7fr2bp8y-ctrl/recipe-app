@@ -8,6 +8,7 @@ import FESTIVE_MENU from '../src/data/praznichno-menu.json' with { type: 'json' 
 import LENTEN_MENU from '../src/data/postno-menu.json' with { type: 'json' };
 import MENU_CARDS from '../src/data/postno-menu-cards.json' with { type: 'json' };
 import { MENU_STARTER_WEEK } from './config.js';
+import { MENU_SALE, MENU_SALE_PRICE } from './menuSale.js';
 import {
   FESTIVE_PATH, LENTEN_LANGUAGES, LENTEN_PATHS, MENU_PATH, SEO_LANGUAGES, hubPath, recipePath,
 } from '../src/seo-url.js';
@@ -124,7 +125,7 @@ function promoBar(language) {
 }
 
 function layout({
-  language, title, description, canonical, image, ogType = 'website', pathFor, languages = SEO_LANGUAGES, structuredData, body, extraStyle = '',
+  language, title, description, canonical, image, ogType = 'website', pathFor, languages = SEO_LANGUAGES, structuredData, body, extraStyle = '', noindex = false,
 }) {
   const messages = getMessages(language);
   return `<!doctype html>
@@ -133,7 +134,7 @@ function layout({
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${esc(title)}</title>
-    <meta name="description" content="${esc(description)}" />
+    <meta name="description" content="${esc(description)}" />${noindex ? '\n    <meta name="robots" content="noindex" />' : ''}
     <link rel="canonical" href="${SITE}${esc(canonical)}" />
     ${alternates(pathFor, languages)}
     <meta property="og:type" content="${ogType}" />
@@ -608,7 +609,20 @@ const FULL_RECIPE_STYLE = `
       .menu7 .or { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px; font-size: 13px; color: var(--muted); }
       .menu7 .or::before, .menu7 .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
       .card { position: relative; }
-      .card img { height: auto; }`;
+      .card img { height: auto; }
+      .buy { border: 2px solid var(--accent); background: var(--card); margin: 32px 0; display: grid; gap: 18px; padding: 20px 18px; }
+      @media (min-width: 640px) { .buy { grid-template-columns: 180px 1fr; align-items: start; } }
+      .buy img { width: 100%; max-width: 180px; height: auto; display: block; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+      .buy h2 { margin: 0 0 8px; }
+      .buy ul { margin: 0 0 14px; padding-left: 20px; }
+      .buy li { margin: 4px 0; }
+      .buy .price { font: 700 30px Georgia, serif; color: var(--ink); margin: 0 0 4px; }
+      .buy .price s { font-size: 18px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+      .buy button { font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--accent); color: #fff; border: 0; padding: 14px 22px; cursor: pointer; width: 100%; max-width: 360px; }
+      .buy button:hover { background: var(--accent-dark); }
+      .buy button[disabled] { opacity: .6; cursor: default; }
+      .buy .note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+      .buy .err { color: #b91c1c; font-size: 14px; margin: 8px 0 0; }`;
 
 function fullRecipe(source, messages) {
   const recipe = localizeRecipe(source, 'bg');
@@ -724,6 +738,59 @@ const MENU_LEAD_SCRIPT = `<script>
 })();
 </script>`;
 
+// The one-time purchase (server/menuSale.js): the whole menu as a PDF for 2,99 €.
+function buySection() {
+  return `      <section class="buy" id="kupi">
+        <img src="/postno-menu/p-01.jpg" alt="Корица: Постно меню до Коледа" width="180" height="255" loading="lazy" />
+        <div>
+          <h2>Цялото постно меню до Коледа</h2>
+          <ul>
+            <li>4 седмици по 7 постни вечери и десерт</li>
+            <li>Списък за пазаруване с количества за всяка седмица</li>
+            <li>9 ястия за Бъдни вечер</li>
+            <li>PDF за печат и за телефона, веднага след плащането</li>
+          </ul>
+          <p class="price">${MENU_SALE_PRICE}</p>
+          <button type="button" id="buy-menu">Купи менюто за ${MENU_SALE_PRICE}</button>
+          <p class="err" id="buy-err" role="alert" hidden></p>
+          <p class="note">Еднократно плащане, без абонамент. Плащаш с карта, Apple Pay или Google Pay през Stripe. Разписката идва на имейла ти.</p>
+        </div>
+      </section>
+`;
+}
+
+// Counts: signup_form_view with plan "buy" (the box seen), checkout_start on the server,
+// then "paid" from the Stripe webhook (with the ad click, for the Google Ads upload).
+const BUY_SCRIPT = `<script>
+(function () {
+  var button = document.getElementById('buy-menu');
+  if (!button) return;
+  var err = document.getElementById('buy-err');
+  function attribution() { try { return JSON.parse(localStorage.getItem('tm_attribution') || 'null'); } catch (e) { return null; } }
+  function consent() { try { return localStorage.getItem('tm_consent'); } catch (e) { return null; } }
+  if ('IntersectionObserver' in window) {
+    var seen = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (e) { return e.isIntersecting; })) return;
+      seen.disconnect();
+      try { if (sessionStorage.getItem('tm-buy-seen')) return; sessionStorage.setItem('tm-buy-seen', '1'); } catch (x) {}
+      try { fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'signup_form_view', plan: 'buy', attribution: attribution() }) }); } catch (x) {}
+    });
+    seen.observe(button);
+  }
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    err.hidden = true;
+    fetch('/api/billing/checkout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: '${MENU_SALE.product}', attribution: attribution(), consent: consent() }) })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (r) {
+        if (r.ok && r.data.url) { location.href = r.data.url; return; }
+        throw new Error('checkout');
+      })
+      .catch(function () { err.textContent = 'Плащането не се отвори. Опитай пак.'; err.hidden = false; button.disabled = false; });
+  });
+})();
+</script>`;
+
 function landingBody({ lenten, card, ordered, count, meals, copy, messages }) {
   const byId = (id) => lenten.find((recipe) => recipe.id.toUpperCase() === id);
   const full = LANDING_FULL_IDS.map(byId).filter((recipe) => recipe && !recipe.locked);
@@ -736,11 +803,11 @@ function landingBody({ lenten, card, ordered, count, meals, copy, messages }) {
         <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
         <a class="menu-cta" href="#menyu">Искаш план за цялата седмица? Вземи постно меню за 7 дни ↓</a>
       </section>
-${full.slice(0, split).map((recipe) => fullRecipe(recipe, messages)).join('')}${menuOffer()}${full.slice(split).map((recipe) => fullRecipe(recipe, messages)).join('')}      <a class="cta" href="#menyu">Вземи постно меню за 7 дни</a>
-${FESTIVE_TEASER}${topicLinks()}      <h2>${esc(copy.all)} (${count})</h2>
+${full.slice(0, split).map((recipe) => fullRecipe(recipe, messages)).join('')}${menuOffer()}${full.slice(split).map((recipe) => fullRecipe(recipe, messages)).join('')}${buySection()}${FESTIVE_TEASER}${topicLinks()}      <h2>${esc(copy.all)} (${count})</h2>
       <div class="filters" role="group" aria-label="${esc(copy.filterLabel)}"><button type="button" data-meal="" aria-pressed="true">${esc(copy.filterAll)} · ${count}</button>${meals.map(([key, total]) => `<button type="button" data-meal="${esc(key)}" aria-pressed="false">${esc(MEAL_TYPES[key].bg)} · ${total}</button>`).join('')}</div>
       <div class="grid" id="all">${[...full, ...rest].map(card).join('')}</div>
-${LENTEN_FILTER_SCRIPT}${MENU_LEAD_SCRIPT}`;
+      <a class="cta" href="#kupi">Цялото меню до Коледа за ${MENU_SALE_PRICE}</a>
+${LENTEN_FILTER_SCRIPT}${MENU_LEAD_SCRIPT}${BUY_SCRIPT}`;
 }
 
 export function renderLentenPage(recipes, language) {
@@ -1148,6 +1215,29 @@ ${topicLinks('Още теми', topic.slug)}      <p><a class="cta" href="${LENT
         ],
       },
     ],
+    body,
+  });
+}
+
+// ---- /bg/postno-menu/gotovo: after the one-time purchase ----
+export function renderMenuThanks(purchase) {
+  const paid = Boolean(purchase?.paid);
+  const body = paid ? `      <h1>Благодарим! Менюто е твое.</h1>
+      <p class="lead">Постно меню до Коледа: 4 седмици вечери, списъци за пазаруване и 9 ястия за Бъдни вечер.</p>
+      <a class="cta" href="${esc(MENU_SALE.pdf)}" target="_blank" rel="noopener">Отвори менюто (PDF)</a>
+      <p>Запази тази страница или линка към PDF-а. Разписката от Stripe идва на имейла ти.</p>
+      <p><a href="/bg/postni-recepti">Обратно към постните рецепти</a></p>`
+    : `      <h1>Плащането още не е потвърдено</h1>
+      <p class="lead">Ако си платил, опресни страницата след минута. Ако нещо не е наред, пиши ни на имейла от разписката.</p>
+      <p><a href="/bg/postni-recepti#kupi">Обратно към менюто</a></p>`;
+  return layout({
+    language: 'bg',
+    title: 'Постно меню до Коледа · TasteMaster365',
+    description: 'Постно меню до Коледа: 4 седмици вечери, списъци за пазаруване и 9 ястия за Бъдни вечер.',
+    canonical: MENU_SALE.thanksPath,
+    pathFor: () => MENU_SALE.thanksPath,
+    languages: ['bg'],
+    noindex: true,
     body,
   });
 }

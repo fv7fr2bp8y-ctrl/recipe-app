@@ -5,6 +5,7 @@ import { jsonError, methodNotAllowed, readRawBody } from '../../server/http.js';
 import { stripe, subscriptionPeriodEnd } from '../../server/stripe.js';
 import { requireEnv } from '../../server/config.js';
 import { attributionFromMetadata } from '../../server/attribution.js';
+import { MENU_SALE, isMenuSale } from '../../server/menuSale.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -50,7 +51,19 @@ export default async function handler(req, res) {
 
     if (event.type === 'checkout.session.completed') {
       const checkout = event.data.object;
-      if (checkout.subscription) {
+      // One-time purchase of the Lenten menu: a "paid" event with the amount and the ad click.
+      if (isMenuSale(checkout) && checkout.payment_status === 'paid') {
+        await recordFunnelEvent({
+          name: 'paid',
+          plan: MENU_SALE.product,
+          userId: checkout.metadata?.tm_user_id || null,
+          attribution: attributionFromMetadata(checkout.metadata),
+          valueCents: checkout.amount_total ?? null,
+          currency: checkout.currency ? checkout.currency.toUpperCase() : null,
+          ref: checkout.id,
+          consent: checkout.metadata?.tm_consent || null,
+        });
+      } else if (checkout.subscription) {
         const subscription = await stripe().subscriptions.retrieve(checkout.subscription);
         const ours = await saveSubscription(subscription);
         if (ours) await recordFunnelEvent({

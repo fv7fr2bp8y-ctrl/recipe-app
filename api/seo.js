@@ -1,11 +1,13 @@
 import {
-  SITE, findRecipe, inLanguage, publicCatalog, renderFestivePage, renderHubPage, renderLentenPage, renderMenuPage, renderTopicPage, renderNotFound, renderRecipePage, renderSitemap,
+  SITE, findRecipe, renderMenuThanks, inLanguage, publicCatalog, renderFestivePage, renderHubPage, renderLentenPage, renderMenuPage, renderTopicPage, renderNotFound, renderRecipePage, renderSitemap,
 } from '../server/seo.js';
 import { localizeRecipe } from '../src/i18n.js';
 import {
   LENTEN_LANGUAGES, SEO_LANGUAGES, recipeIdFromSlug, recipePath,
 } from '../src/seo-url.js';
 import { methodNotAllowed } from '../server/http.js';
+import { stripe } from '../server/stripe.js';
+import { menuPurchase } from '../server/menuSale.js';
 
 const CACHE = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
 
@@ -14,6 +16,12 @@ export default async function handler(req, res) {
   const { page, lang, slug } = req.query || {};
   const language = SEO_LANGUAGES.includes(lang) ? lang : 'en';
   try {
+    if (page === 'menu-paid') {
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      const purchase = await menuPurchase(stripe(), req.query?.session_id);
+      return res.status(200).send(renderMenuThanks(purchase));
+    }
     if (page === 'menu') {
       // Short cache: the price switches by date (the page script also switches it on its own).
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
