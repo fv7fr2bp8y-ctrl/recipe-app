@@ -14,7 +14,7 @@ const CLIENT_EVENTS = new Set([
   // for the menu, before any trial. plan: email, google or google_login.
   'menu_signup',
 ]);
-const FORM_PAGES = new Set(['landing', 'recipe', 'menu', 'buy']);
+const FORM_PAGES = new Set(['landing', 'recipe', 'menu', 'buy', 'badni']);
 const MENU_SIGNUP_PLANS = new Set(['email', 'google', 'google_login']);
 const RECIPE_ID = /^[A-Z]{2,4}-[A-Z]\d{3}$/;
 

@@ -19,6 +19,10 @@ export const FREE_RECIPE_IDS = [
   'BR-C018',
   'PB-C102',
   'XM-C014',
+  // "11 ястия за Бъдни вечер" (/bg/badni-vecher, 01.12.2026) shows these in full as well.
+  'PB-C030',
+  'BR-C054',
+  'FF-C066',
 ];
 
 export const FREE_RECIPE_LIMIT = FREE_RECIPE_IDS.length;

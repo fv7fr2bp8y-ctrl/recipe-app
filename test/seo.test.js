@@ -221,3 +221,30 @@ test('the thank-you page shows the PDF only for a paid menu and is not indexed',
   assert.doesNotMatch(unpaid, /drive\.google\.com/);
   assert.match(unpaid, /още не е потвърдено/);
 });
+
+test('the Christmas Eve page lists the 11 dishes, opens the free ones in full and saves the table with a free account', async () => {
+  const { renderTopicPage: render, BADNI_DISHES } = await import('../server/seo.js');
+  assert.equal(BADNI_DISHES.length, 11);
+  const withRecipe = BADNI_DISHES.filter((dish) => dish.id);
+  const recipes = withRecipe.map((dish, index) => ({
+    id: dish.id,
+    title: dish.name,
+    image: 'https://example.com/a.jpg',
+    time: '30',
+    // One of them locked: it keeps its description but is not shown in full.
+    locked: index === 0,
+    ingredients: ['1 бр.'],
+    steps: ['Свари.'],
+    translations: { bg: { title: dish.name, ingredients: ['1 бр.'], steps: ['Свари.'] } },
+  }));
+  const html = render(recipes, 'badni-vecher');
+  assert.match(html, /<h1>11 ястия за Бъдни вечер<\/h1>/);
+  assert.match(html, /<title>11 ястия за Бъдни вечер/);
+  assert.equal((html.match(/<ol class="dishes">[\s\S]*?<\/ol>/)[0].match(/<li>/g) || []).length, 11);
+  assert.equal((html.match(/<article class="full"/g) || []).length, withRecipe.length - 1);
+  assert.match(html, /Запази трапезата в приложението/);
+  assert.match(html, /id="offer-form" data-kind="badni" data-menu="praznichno"/);
+  assert.match(html, /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
+  assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/badni-vecher"/);
+  assert.doesNotMatch(html, /—|postno-menu|kupi/);
+});

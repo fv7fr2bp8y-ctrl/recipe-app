@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
-export const FREE_RECIPE_LIMIT = 15;
+export const FREE_RECIPE_LIMIT = 18;
 
 export function useFreemiumAccess(recipes, premiumActive) {
   const freeRecipeIds = useMemo(() => recipes

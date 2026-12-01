@@ -398,7 +398,10 @@ const LANDING_SCRIPT = `<script>
   var form = document.getElementById('offer-form');
   if (!form) return;
   // Where people drop off: the box came into view (once per visit) and the button was pressed.
-  var kind = location.pathname.indexOf('/recipe/') > 0 ? 'recipe' : 'landing';
+  // The page can say where it is and which menu the new account opens (data-kind, data-menu).
+  var kind = form.getAttribute('data-kind') || (location.pathname.indexOf('/recipe/') > 0 ? 'recipe' : 'landing');
+  var menu = form.getAttribute('data-menu') || 'postno';
+  var appUrl = '/?menu=' + menu + '&lang=bg';
   function ev(name) {
     try { fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, plan: kind, attribution: attribution() }) }); } catch (x) {}
   }
@@ -425,7 +428,7 @@ const LANDING_SCRIPT = `<script>
     form.querySelector('button').disabled = true;
     var a = attribution();
     post('/api/auth/register', { email: form.email.value, password: form.password.value, attribution: a }).then(function (reg) {
-      if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="/?premium=1&menu=postno&lang=bg">Влез оттук</a>.');
+      if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="/?premium=1&menu=' + menu + '&lang=bg">Влез оттук</a>.');
       if (!reg.ok) return fail((reg.data.error && reg.data.error.message) || reg.data.message || 'Профилът не можа да бъде създаден. Опитай пак.');
       return startTrial(reg.data.user, a);
     }).catch(function () { fail('Няма връзка. Опитай пак.'); });
@@ -453,8 +456,8 @@ const LANDING_SCRIPT = `<script>
     return reportSignup(user).then(function () {
       return post('/api/billing/checkout', { plan: 'yearly', attribution: a });
     }).then(function (c) {
-      try { sessionStorage.setItem('tm-after-premium', 'postno'); } catch (x) {}
-      location.href = c.ok && c.data.url ? c.data.url : '/?menu=postno&lang=bg';
+      try { sessionStorage.setItem('tm-after-premium', menu); } catch (x) {}
+      location.href = c.ok && c.data.url ? c.data.url : appUrl;
     });
   }
   // "Continue with Google" (Google's own button), not inside the Play app.
@@ -472,11 +475,13 @@ const LANDING_SCRIPT = `<script>
         post('/api/auth/session', { credential: r.credential, attribution: a }).then(function (res) {
           if (!res.ok) return fail((res.data.error && res.data.error.message) || res.data.message || 'Входът с Google не успя. Опитай пак.');
           if (res.data.created) return startTrial(res.data.user, a);
-          location.href = '/?menu=postno&lang=bg';
+          location.href = appUrl;
         }).catch(function () { fail('Няма връзка. Опитай пак.'); });
       } });
       var box = document.getElementById('g-btn');
-      google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, box.offsetWidth || 300) });
+      var draw = function () { google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, box.offsetWidth || 300) }); };
+      // A form that opens on a button (/bg/badni-vecher) gets the Google button once it is visible.
+      if (box.offsetWidth) draw(); else document.addEventListener('tm-form-open', draw, { once: true });
     };
     document.head.appendChild(gs);
   }
@@ -976,6 +981,7 @@ const MENU_BOX = `      <a class="menu-box" href="${MENU_PATH}"><img src="/postn
 export function renderTopicPage(recipes, slug) {
   const topic = findTopic(slug);
   if (!topic) return null;
+  if (topic.slug === BADNI_SLUG) return renderBadniPage(recipes, topic);
   const byId = new Map(recipes.map((recipe) => [recipe.id.toUpperCase(), recipe]));
   const picked = topic.ids.map((id) => byId.get(id)).filter(Boolean).map((recipe) => localizeRecipe(recipe, 'bg'));
   const path = topicPath(topic);
@@ -1051,6 +1057,157 @@ export function renderMenuThanks(purchase) {
     pathFor: () => MENU_SALE.thanksPath,
     languages: ['bg'],
     noindex: true,
+    body,
+  });
+}
+
+// ---- /bg/badni-vecher (01.12.2026): the 11 dishes for Christmas Eve ----
+// Each dish with a short description; six of them as whole recipes on the page. One
+// button saves the table in the app with a free account (same sign-up as the recipe pages:
+// account, trial without a card, the Ads trial conversion, then the festive menu).
+const BADNI_SLUG = 'badni-vecher';
+export const BADNI_DISHES = [
+  { name: 'Обредна питка', text: 'Меси се сутринта от брашно, вода, сол и квас, без мазнина и яйца. Най-възрастният в дома я разчупва, а парчетата се раздават на всички. В нея се слага паричка за късмет.' },
+  { name: 'Боб', id: 'XM-C013', text: 'Без боб няма Бъдни вечер: той е за берекет през годината. Сварен с лук, морков, чубрица и джоджен, най-вкусен е запечен в гърне.' },
+  { name: 'Постни сарми', id: 'PB-C038', text: 'Зелеви или лозови листа, завити с ориз, лук и подправки. В нашата рецепта има и леща, а сармите се задушават в доматен сос.' },
+  { name: 'Пълнени чушки', id: 'PB-C030', text: 'Сушени или пресни чушки, пълнени с ориз или боб. Нашата рецепта е с киноа, леща и тиквички.' },
+  { name: 'Бобена разядка', id: 'BR-C054', text: 'Сварен бял боб, намачкан с печени чушки, чесън и орехи. Маже се на питката и стои добре от сутринта до вечерта.' },
+  { name: 'Тиквеник', id: 'XM-C014', text: 'Постна баница с тиква, орехи, захар и канела. В някои краища късметите се слагат в тиквеника вместо в питката.' },
+  { name: 'Ошав', text: 'Компот от сушени сливи, ябълки, круши и стафиди, сварени с малко захар или мед и канела. Пие се студен, а плодовете се хапват.' },
+  { name: 'Варено жито', text: 'Жито, сварено до омекване и подсладено със захар или мед, с натрошени орехи. Слага се за плодородие и за здраве.' },
+  { name: 'Туршия', text: 'Кисело зеле, чушки, моркови и карфиол, затворени през есента. Зелето се поднася и само, поръсено с червен пипер и олио.' },
+  { name: 'Орехи, мед и сушени плодове', text: 'Орехите се чупят на масата и по тях се гадае за годината: пълният орех е за здраве. Медът е за сладък живот.' },
+  { name: 'Ябълки', id: 'FF-C066', text: 'Ябълките са за здраве и се слагат цели на трапезата. Печени с орехи и канела стават лесен топъл десерт.' },
+];
+
+const BADNI_COPY = {
+  title: '11 ястия за Бъдни вечер: традиционни постни рецепти · TasteMaster365',
+  description: '11-те традиционни ястия за Бъдни вечер: боб, сарми, пълнени чушки, тиквеник, ошав, жито и питка. Кратко описание и цели постни рецепти.',
+  h1: '11 ястия за Бъдни вечер',
+  lead: 'На Бъдни вечер, 24 декември, трапезата е постна, а ястията са нечетен брой: 7, 9 или 11. Ето 11-те традиционни ястия с по няколко думи за всяко. За шест от тях цялата рецепта е по-долу на страницата.',
+};
+
+const BADNI_STYLE = `${OFFER_STYLE}
+      .crumbs { font-size: 13px; color: var(--muted); margin-top: 18px; }
+      .crumbs a { color: var(--muted); }
+      .dishes { list-style: none; counter-reset: d; padding: 0; margin: 20px 0; display: grid; gap: 10px; }
+      @media (min-width: 720px) { .dishes { grid-template-columns: 1fr 1fr; } }
+      .dishes li { counter-increment: d; background: var(--card); border: 1px solid var(--line); padding: 12px 14px 12px 52px; position: relative; }
+      .dishes li::before { content: counter(d); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 15px/28px system-ui, sans-serif; text-align: center; }
+      .dishes b { display: block; font: 700 18px Georgia, serif; margin-bottom: 2px; }
+      .dishes p { margin: 0; font-size: 15px; color: #44403c; }
+      .dishes a { font-size: 14px; font-weight: 600; }
+      .save { text-align: center; }
+      .save > p { max-width: 520px; margin-left: auto; margin-right: auto; }
+      .save .go { font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--accent); color: #fff; border: 0; padding: 14px 22px; cursor: pointer; }
+      .save .go:hover { background: var(--accent-dark); }
+      .save .box { text-align: left; max-width: 420px; margin: 16px auto 0; border: 0; padding: 0; background: none; }
+      .save .box[hidden] { display: none; }
+      .end { text-align: center; margin: 8px 0 32px; }`;
+
+// The button opens the sign-up form (email or Google) and moves the focus there; the
+// button at the end of the page brings the reader back to it.
+const BADNI_SCRIPT = `<script>
+(function () {
+  var box = document.getElementById('save-box');
+  function open(e) {
+    if (e) e.preventDefault();
+    box.hidden = false;
+    document.getElementById('zapazi').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var m = box.querySelector('input');
+    if (m) setTimeout(function () { m.focus({ preventScroll: true }); }, 300);
+    var go = document.getElementById('save-go');
+    if (go) go.hidden = true;
+    document.dispatchEvent(new Event('tm-form-open'));
+  }
+  document.querySelectorAll('[data-save]').forEach(function (b) { b.addEventListener('click', open); });
+})();
+</script>`;
+
+function badniSave() {
+  return `      <section class="offer save" id="zapazi">
+        <h2>Подреди трапезата си</h2>
+        <p>Запази рецептите за Бъдни вечер и списъка за пазаруване в приложението. Профилът е безплатен, с имейл или с Google.</p>
+        <button type="button" class="go" id="save-go" data-save>Запази трапезата в приложението</button>
+        <div class="box" id="save-box" hidden>
+${googleClientId() ? `          <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
+` : ''}          <form id="offer-form" data-kind="badni" data-menu="praznichno" novalidate>
+            <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
+            <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
+            <button type="submit">Създай безплатен профил</button>
+            <p class="err" id="offer-err" role="alert" hidden></p>
+            <p class="note">Към профила получаваш и 7 дни Premium, без карта. Ако не добавиш карта, пробата просто спира. Имаш профил? <a href="/?premium=1&amp;menu=praznichno&amp;lang=bg">Влез</a>.</p>
+          </form>
+        </div>
+      </section>
+`;
+}
+
+export function renderBadniPage(recipes, topic = findTopic(BADNI_SLUG)) {
+  const messages = getMessages('bg');
+  const path = topicPath(topic);
+  const byId = new Map(recipes.map((recipe) => [recipe.id.toUpperCase(), recipe]));
+  const open = (id) => {
+    const recipe = id && byId.get(id);
+    return recipe && !recipe.locked ? recipe : null;
+  };
+  const full = BADNI_DISHES.map((dish) => open(dish.id)).filter(Boolean);
+  const items = BADNI_DISHES.map((dish) => {
+    const recipe = open(dish.id);
+    const link = recipe ? ` <a href="#r-${esc(recipe.id.toLowerCase())}">Виж рецептата</a>` : '';
+    return `<li><b>${esc(dish.name)}</b><p>${esc(dish.text)}${link}</p></li>`;
+  }).join('\n        ');
+  const body = `      <nav class="crumbs" aria-label="Навигация"><a href="/?lang=bg">Начало</a> › <a href="${LENTEN_PATHS.bg}">Постни рецепти</a> › ${esc(BADNI_COPY.h1)}</nav>
+      <h1>${esc(BADNI_COPY.h1)}</h1>
+      <p class="lead">${esc(BADNI_COPY.lead)}</p>
+      <ol class="dishes">
+        ${items}
+      </ol>
+${badniSave()}${full.map((recipe) => fullRecipe(recipe, messages)).join('')}      <p class="end"><a class="cta" href="#zapazi" data-save>Запази трапезата в приложението</a></p>
+${BADNI_SCRIPT}${LANDING_SCRIPT}`;
+
+  return layout({
+    language: 'bg',
+    title: BADNI_COPY.title,
+    description: BADNI_COPY.description,
+    canonical: path,
+    image: full[0]?.image,
+    pathFor: () => path,
+    languages: ['bg'],
+    extraStyle: `${FULL_RECIPE_STYLE}${BADNI_STYLE}`,
+    structuredData: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: BADNI_COPY.h1,
+        description: BADNI_COPY.description,
+        inLanguage: 'bg',
+        url: `${SITE}${path}`,
+        image: full[0] ? new URL(photo(full[0].image, PHOTO.hero), SITE).href : undefined,
+        about: BADNI_DISHES.map((dish) => dish.name),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: BADNI_COPY.h1,
+        numberOfItems: full.length,
+        itemListElement: full.map((recipe, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          url: `${SITE}${recipePath(localizeRecipe(recipe, 'bg'), 'bg')}`,
+          name: localizeRecipe(recipe, 'bg').title,
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Начало', item: `${SITE}/` },
+          { '@type': 'ListItem', position: 2, name: 'Постни рецепти', item: `${SITE}${LENTEN_PATHS.bg}` },
+          { '@type': 'ListItem', position: 3, name: BADNI_COPY.h1, item: `${SITE}${path}` },
+        ],
+      },
+    ],
     body,
   });
 }
