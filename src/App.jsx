@@ -26,8 +26,6 @@ import { promoActive } from './promo';
 import PromoBar from './components/PromoBar';
 
 const MENU_KEYS = [MENU_PARAM, FESTIVE_PARAM];
-// The Lenten menu banner stays until Christmas Eve (Sofia time); the menu itself stays reachable.
-const lentenMenuOn = (now = Date.now()) => now < Date.UTC(2026, 11, 24, 22, 0);
 
 async function loadCheckoutSummary(sessionId) {
   try {
@@ -420,32 +418,7 @@ function RecipeApp() {
           )
         ) : (
         <>
-        {language === 'bg' && (
-          <button
-            type="button"
-            onClick={() => openMenu(FESTIVE_PARAM)}
-            className="mb-3 flex w-full items-center gap-4 bg-[#7f1d1d] px-4 py-3 text-left text-[#fffaf2] hover:bg-[#991b1b]"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block font-serif text-lg font-bold">Празнично меню за Коледа и Нова година</span>
-              <span className="block text-sm text-[#fde2e2]">Бъдни вечер, коледна трапеза и новогодишна вечеря с план и списъци за пазаруване</span>
-            </span>
-            <span className="text-sm font-semibold text-[#fcd34d]">Виж менюто →</span>
-          </button>
-        )}
-        {language === 'bg' && lentenMenuOn() && (
-          <button
-            type="button"
-            onClick={() => openMenu(MENU_PARAM)}
-            className="mb-5 flex w-full items-center gap-4 bg-[#144547] px-4 py-3 text-left text-[#fffaf2] hover:bg-[#135254]"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block font-serif text-lg font-bold">Постно меню до Коледа</span>
-              <span className="block text-sm text-[#cfe5e3]">4 седмици вечери, списъци за пазаруване и 9 ястия за Бъдни вечер</span>
-            </span>
-            <span className="text-sm font-semibold text-[#fdba74]">Виж менюто →</span>
-          </button>
-        )}
+        {/* The two menu banners are gone (01.12.2026, Спас): the menus open only from their links (?menu=). */}
         {!loading && (
           <DailyRecipe
             recipe={dailyRecipe}
