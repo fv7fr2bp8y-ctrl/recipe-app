@@ -45,6 +45,13 @@ export function ensureSchema() {
       await sql`ALTER TABLE tm_funnel_events ADD COLUMN IF NOT EXISTS currency TEXT`;
       await sql`ALTER TABLE tm_funnel_events ADD COLUMN IF NOT EXISTS ref TEXT`;
       await sql`ALTER TABLE tm_funnel_events ADD COLUMN IF NOT EXISTS consent TEXT`;
+      // "Любими" (02.12.2026): recipes an account saved, newest first.
+      await sql`CREATE TABLE IF NOT EXISTS tm_favorites (
+        user_id TEXT NOT NULL REFERENCES tm_users(id) ON DELETE CASCADE,
+        recipe_id TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_id, recipe_id)
+      )`;
       await sql`CREATE TABLE IF NOT EXISTS tm_stripe_events (
         id TEXT PRIMARY KEY,
         processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -203,4 +210,21 @@ export async function funnelStats(days) {
     GROUP BY 1, 2, 3
     ORDER BY 1, 2, 3
   `;
+}
+
+export async function listFavorites(userId) {
+  await ensureSchema();
+  const rows = await db()`SELECT recipe_id FROM tm_favorites WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT 500`;
+  return rows.map((row) => row.recipe_id);
+}
+
+// saved: true adds the recipe (again saving keeps the first date), false removes it.
+export async function setFavorite(userId, recipeId, saved) {
+  await ensureSchema();
+  const sql = db();
+  if (saved) {
+    await sql`INSERT INTO tm_favorites (user_id, recipe_id) VALUES (${userId}, ${recipeId}) ON CONFLICT DO NOTHING`;
+  } else {
+    await sql`DELETE FROM tm_favorites WHERE user_id = ${userId} AND recipe_id = ${recipeId}`;
+  }
 }

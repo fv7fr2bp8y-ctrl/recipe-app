@@ -53,6 +53,8 @@ mock.module('../server/db.js', {
     recordFunnelEvent: async (event) => { calls.events.push(event); },
     saveEntitlement: async (row) => { calls.entitlements.push(row); },
     setStripeCustomer: async () => {},
+    listFavorites: async () => [],
+    setFavorite: async () => {},
   },
 });
 

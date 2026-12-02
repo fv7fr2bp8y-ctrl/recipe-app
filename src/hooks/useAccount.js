@@ -11,6 +11,8 @@ export function useAccount() {
   const [subscriptionStatus, setSubscriptionStatus] = useState('inactive');
   const [periodEnd, setPeriodEnd] = useState(null);
   const [cardNeeded, setCardNeeded] = useState(false);
+  // "Любими": ids of the recipes this account saved, newest first.
+  const [favorites, setFavorites] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState('');
@@ -25,6 +27,7 @@ export function useAccount() {
       setSubscriptionStatus(data.subscriptionStatus || 'inactive');
       setPeriodEnd(data.currentPeriodEnd || null);
       setCardNeeded(Boolean(data.cardNeeded));
+      setFavorites(Array.isArray(data.favorites) ? data.favorites : []);
       return data;
     } catch (refreshError) {
       console.error(refreshError);
@@ -77,7 +80,25 @@ export function useAccount() {
     setSubscriptionStatus('inactive');
     setPeriodEnd(null);
     setCardNeeded(false);
+    setFavorites([]);
     setActionLoading(false);
+  }, []);
+
+  // Saves or removes a recipe at once on screen; the server's list then replaces it.
+  const setFavorite = useCallback(async (id, saved) => {
+    setFavorites((list) => (saved ? [id, ...list.filter((item) => item !== id)] : list.filter((item) => item !== id)));
+    try {
+      const response = await fetch('/api/auth/me', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ favorite: id, saved }),
+      });
+      const data = await response.json();
+      if (response.ok && Array.isArray(data.favorites)) setFavorites(data.favorites);
+    } catch (favoriteError) {
+      console.error(favoriteError);
+    }
   }, []);
 
   const openBilling = useCallback(async (path, payload) => {
@@ -106,6 +127,8 @@ export function useAccount() {
     subscriptionStatus,
     periodEnd,
     cardNeeded,
+    favorites,
+    setFavorite,
     loading,
     actionLoading,
     error,

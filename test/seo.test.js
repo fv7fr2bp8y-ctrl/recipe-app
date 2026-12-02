@@ -47,7 +47,7 @@ test('recipe pages declare a localized category', () => {
   assert.match(renderRecipePage(recipe, [recipe], 'en'), /"recipeCategory":"Dinner"/);
 });
 
-test('lenten pages list only plant-based recipes; the Bulgarian one is six recipes and one button', () => {
+test('lenten pages list only plant-based recipes; the Bulgarian one saves recipes to Favourites', () => {
   const make = (id, plantBased, locked, mealType = 'обяд') => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType, diets: { plantBased }, availableLanguages: ['bg', 'en'],
     translations: { bg: { title: `Рецепта ${id}` } }, locked,
@@ -55,7 +55,8 @@ test('lenten pages list only plant-based recipes; the Bulgarian one is six recip
   const recipes = [make('PB-C900', true, false), make('BR-C001', false, false), make('PB-C128', true, true, 'вечеря')];
   const html = renderLentenPage(recipes, 'bg');
   assert.match(html, /<h1>Постни рецепти до Коледа<\/h1>/);
-  assert.match(html, /href="\/\?diet=plantBased&lang=bg">Още постни рецепти в приложението</);
+  assert.match(html, /<form id="offer-form" data-kind="save" novalidate>/);
+  assert.doesNotMatch(html, /Черен петък|19,99/);
   assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postni-recepti"/);
   assert.match(html, /hreflang="en" href="https:\/\/tastemaster365\.com\/en\/lenten-recipes"/);
   assert.doesNotMatch(html, /hreflang="de"/);
@@ -68,18 +69,15 @@ test('lenten pages list only plant-based recipes; the Bulgarian one is six recip
   assert.ok(urls.includes('https://tastemaster365.com/en/lenten-recipes'));
 });
 
-test('the Lenten menu page sends visitors to the trial and shows the Black Friday offer by Sofia date', () => {
-  const regular = renderMenuPage(Date.UTC(2026, 10, 26, 21, 59)); // 26.11 23:59 Sofia
-  const sale = renderMenuPage(Date.UTC(2026, 10, 27, 10, 0));
-  const after = renderMenuPage(Date.UTC(2026, 10, 30, 22, 0)); // 1.12 00:00 Sofia
-  assert.match(regular, /<div id="menu">/);
-  assert.match(sale, /<div id="menu" class="sale">/);
-  assert.match(after, /<div id="menu">/);
-  assert.doesNotMatch(regular, /buy\.stripe\.com/);
-  assert.match(regular, /href="\/\?menu=postno&premium=1&lang=bg">Започни 7 дни безплатно, без карта/);
-  assert.match(regular, /<b>19,99 €<\/b><s>29,99 €<\/s>/);
-  assert.match(regular, /id="bf" hidden/);
-  assert.match(regular, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postno-menu"/);
+test('the Lenten menu page sends visitors to the trial, without the Black Friday offer', () => {
+  const html = renderMenuPage();
+  assert.match(html, /<div id="menu">/);
+  assert.doesNotMatch(html, /buy\.stripe\.com/);
+  assert.match(html, /href="\/\?menu=postno&premium=1&lang=bg">Започни 7 дни безплатно, без карта/);
+  assert.match(html, /<b>4,99 €<\/b>/);
+  assert.doesNotMatch(html, /Черен петък|ЧЕРЕН ПЕТЪК|19,99|id="bf"/);
+  assert.doesNotMatch(html, /—/);
+  assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postno-menu"/);
   assert.match(renderSitemap([]), /<loc>https:\/\/tastemaster365\.com\/bg\/postno-menu<\/loc>/);
 });
 
@@ -135,7 +133,7 @@ test('a Bulgarian-only recipe is in the sitemap only in Bulgarian', () => {
   assert.match(xml, /\/bg\/praznichno-menu</);
 });
 
-test('the Bulgarian Lenten page shows the classics in full, with no menu, offer or sign-up', () => {
+test('the Bulgarian Lenten page shows the classics in full, each with a save button', () => {
   const make = (id, locked) => ({
     id, title: id, image: 'https://example.com/a.jpg', mealType: 'вечеря', diets: { plantBased: true }, availableLanguages: ['bg'],
     servings: 4, time: 30, nutrition: { kcal: 400, protein: 10, carbs: 50, fat: 12 },
@@ -148,7 +146,10 @@ test('the Bulgarian Lenten page shows the classics in full, with no menu, offer 
   assert.deepEqual(full, ['xm-c013', 'pb-c038', 'pb-c122', 'xm-c014']);
   assert.match(html, /<li>500 г боб<\/li>/);
   assert.match(html, /<li>Свари боба\.<\/li>/);
-  assert.doesNotMatch(html, /menyu|kupi|меню|<form|billing\/checkout|RVtTCIHNzbYdENrR7YtE/i);
+  assert.doesNotMatch(html, /kupi|postno-menu|Черен петък/i);
+  // Under each recipe, one "Запази рецептата" button; one sheet for all of them.
+  assert.equal([...html.matchAll(/<button type="button" class="save-btn" data-save-recipe=/g)].length, full.length);
+  assert.equal([...html.matchAll(/id="save-sheet"/g)].length, 1);
   assert.doesNotMatch(html, /—/);
 });
 
@@ -162,30 +163,29 @@ test('a Lenten recipe suggests only Lenten recipes', () => {
   assert.doesNotMatch(more, /sea-c901/);
 });
 
-test('a free Bulgarian recipe ends with the sign-up box and logs the open', () => {
+test('a free Bulgarian recipe ends with the save button and logs the open', () => {
   const free = {
     id: 'BR-C902', title: 'Тест', image: 'https://example.com/a.jpg', ingredients: ['1'], steps: ['a'],
     translations: { bg: { title: 'Тест', ingredients: ['1'], steps: ['a'] }, en: { title: 'Test', ingredients: ['1'], steps: ['a'] } },
   };
   const locked = { id: 'BR-C903', title: 'Друго', image: 'https://example.com/b.jpg', translations: { bg: { title: 'Друго' } }, locked: true };
   const html = renderRecipePage(free, [free, locked], 'bg');
-  assert.match(html, /id="offer-form"/);
-  assert.match(html, /Още 1 рецепти/);
+  assert.match(html, /data-save-recipe="BR-C902" data-title="Тест"/);
+  assert.match(html, /id="offer-form" data-kind="save"/);
   assert.match(html, /"free_recipe_open",plan:"BR-C902"|name:'free_recipe_open',plan:"BR-C902"/);
   assert.match(html, /signup_form_view/);
   assert.doesNotMatch(renderRecipePage(locked, [free, locked], 'bg'), /offer-form|free_recipe_open/);
   assert.doesNotMatch(renderRecipePage(free, [free, locked], 'en'), /offer-form/);
 });
 
-test('server pages load Google Analytics only outside the Play app, and the Black Friday bar sends ad visitors to the trial', () => {
+test('server pages load Google Analytics only outside the Play app and count button clicks', () => {
   const recipe = { id: 'BR-C904', title: 'Тест', image: 'https://example.com/a.jpg', translations: { bg: { title: 'Тест' } }, locked: true };
   const html = renderRecipePage(recipe, [recipe], 'bg');
   assert.doesNotMatch(html, /<script async src="https:\/\/www\.googletagmanager\.com/);
   assert.match(html, /android-app:\/\//);
   assert.match(html, /if\(!tmPlay\)\{/);
-  assert.match(html, /Започни безплатно/);
-  assert.match(html, /getElementById\('proba'\)/);
-  assert.match(html, /\|\|tmPlay\)return/);
+  assert.doesNotMatch(html, /Черен петък|id="bf"/);
+  assert.match(html, /name:'cta_click'/);
 });
 
 test('recipe pages show calories per serving and declare them for Google', () => {

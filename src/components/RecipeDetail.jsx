@@ -1,4 +1,4 @@
-import { Share2, X } from 'lucide-react';
+import { Heart, Share2, X } from 'lucide-react';
 import { photo, PHOTO } from '../photo';
 
 const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
@@ -9,7 +9,9 @@ const DIFFICULTY_COLORS = {
   'Трудно': 'bg-red-100 text-red-700',
 };
 
-export default function RecipeDetail({ recipe, onClose, onShare, messages }) {
+export default function RecipeDetail({
+  recipe, onClose, onShare, saved = false, onToggleSave, messages,
+}) {
   const badges = [
     recipe.diets?.glutenFree && messages.glutenFree,
     recipe.diets?.dairyFree && messages.dairyFree,
@@ -24,6 +26,12 @@ export default function RecipeDetail({ recipe, onClose, onShare, messages }) {
         <div className="relative aspect-[4/3] bg-stone-100">
           {recipe.image ? <img src={photo(recipe.image, PHOTO.hero)} alt={recipe.title} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.2em] text-stone-400">{messages.imagePending}</div>}
           <div className="absolute right-3 top-3 flex gap-2">
+            {onToggleSave && (
+              <button type="button" onClick={() => onToggleSave(recipe)} aria-pressed={saved} className={`flex h-10 items-center gap-1.5 px-3 text-sm font-semibold shadow ${saved ? 'bg-orange-600 text-white' : 'bg-white/95 text-stone-700'}`}>
+                <Heart size={18} strokeWidth={1.75} fill={saved ? 'currentColor' : 'none'} />
+                {saved ? messages.savedRecipe : messages.saveRecipe}
+              </button>
+            )}
             <button type="button" onClick={() => onShare(recipe)} className="flex h-10 w-10 items-center justify-center bg-white/95 text-stone-700 shadow" aria-label={messages.share}><Share2 size={18} strokeWidth={1.5} /></button>
             <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center bg-white/95 text-stone-700 shadow" aria-label="Close"><X size={20} strokeWidth={1.5} /></button>
           </div>

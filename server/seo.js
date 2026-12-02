@@ -1,7 +1,6 @@
 import { googleClientId } from './google.js';
 import { catalogForAccess } from './recipes.js';
 import { getMessages, localizeRecipe } from '../src/i18n.js';
-import { PROMO, promoActive, promoCopy } from '../src/promo.js';
 import { TOPICS, findTopic, topicPath } from './topics.js';
 import { photo, PHOTO } from '../src/photo.js';
 import FESTIVE_MENU from '../src/data/praznichno-menu.json' with { type: 'json' };
@@ -90,37 +89,12 @@ function alternates(pathFor, languages = SEO_LANGUAGES) {
 // so they survive the jump from a recipe page into the app.
 // The app's Google tag only sees a click id that is in its own URL, so links from these
 // pages into the app carry the stored gclid/gbraid/wbraid along.
+// cta_click: a button or invitation with data-cta was pressed (its name goes in plan, the page in ref).
+const CTA_SCRIPT = "document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-cta]');if(!b)return;try{var a=JSON.parse(localStorage.getItem('tm_attribution')||'null');fetch('/api/events',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'cta_click',plan:b.getAttribute('data-cta'),page:location.pathname,attribution:a})}).catch(function(){});}catch(x){}},true);";
 const APP_LINK_SCRIPT = "document.addEventListener('DOMContentLoaded',function(){try{var a=JSON.parse(localStorage.getItem('tm_attribution')||'null');if(!a)return;var q=['gclid','gbraid','wbraid'].filter(function(k){return a[k];}).map(function(k){return k+'='+encodeURIComponent(a[k]);}).join('&');if(!q)return;document.querySelectorAll('a[href^=\"/?\"]').forEach(function(l){l.setAttribute('href',l.getAttribute('href')+'&'+q);});}catch(e){}});";
 // Remembers the ad click; a new click (not a reload of the same one) is logged as ad_landing,
 // so the funnel shows how many Google Ads clicks reached the site with a click id.
 const ATTRIBUTION_SCRIPT = "(function(){try{var p=new URLSearchParams(location.search),k='tm_attribution',f=['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign'],o={},n=0;f.forEach(function(x){var v=p.get(x);if(v){o[x]=v.slice(0,200);n++;}});if(!n)return;var s=localStorage.getItem(k),c=o.gclid||o.gbraid||o.wbraid;if(s&&!c)return;if(s&&c){var t=JSON.parse(s);if((t.gclid||t.gbraid||t.wbraid)===c)return;}o.landing=location.pathname.slice(0,200);o.at=new Date().toISOString();localStorage.setItem(k,JSON.stringify(o));if(c)fetch('/api/events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'ad_landing',attribution:o}),keepalive:true}).catch(function(){});}catch(e){}})();";
-
-// The Black Friday strip: rendered hidden and shown by the visitor's clock, because the
-// CDN may keep a copy made before or after the offer. promoActive(0) is true only on a
-// preview deployment with PROMO_PREVIEW=1.
-const PROMO_CHECK = promoActive(0) ? 'true' : `now >= ${PROMO.start} && now < ${PROMO.end}`;
-const PROMO_BAR_STYLE = `
-      .bf { background: #0c0a09; color: #fff; }
-      .bf .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; padding-top: 10px; padding-bottom: 10px; text-align: center; font-size: 14px; line-height: 1.4; }
-      .bf p { margin: 0; }
-      .bf a { background: #ea580c; color: #fff; text-decoration: none; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
-      .bf a:hover { background: #c2410c; }`;
-
-function promoBar(language) {
-  const copy = promoCopy(language);
-  // Visitors from an ad (click id or utm_source=google) get the free trial first: the
-  // sign-up form on the page when there is one, else the trial dialog in the app.
-  // Hidden inside the Play app, where the Play prices apply.
-  return `    <div class="bf" id="bf" hidden><div class="wrap"><p id="bf-text">${esc(copy.banner)}</p><a id="bf-go" href="/?premium=1&amp;lang=${language}">${esc(copy.bannerButton)}</a></div></div>
-    <script>(function(){var now=Date.now();if(!(${PROMO_CHECK})||tmPlay)return;var b=document.getElementById('bf');b.hidden=false;`
-    + `var a=null;try{a=JSON.parse(localStorage.getItem('tm_attribution')||'null');}catch(e){}`
-    + `if(!(a&&(a.gclid||a.gbraid||a.wbraid||/^google/i.test(a.utm_source||''))))return;`
-    + `document.getElementById('bf-text').textContent=${JSON.stringify(copy.adBanner)};`
-    + `var go=document.getElementById('bf-go');go.textContent=${JSON.stringify(copy.adBannerButton)};`
-    + `go.addEventListener('click',function(e){var f=document.getElementById('proba');if(f){e.preventDefault();f.scrollIntoView({behavior:'smooth'});var m=f.querySelector('input');if(m)m.focus({preventScroll:true});}});`
-    + `})();</script>
-`;
-}
 
 function layout({
   language, title, description, canonical, image, ogType = 'website', pathFor, languages = SEO_LANGUAGES, structuredData, body, extraStyle = '', noindex = false,
@@ -145,7 +119,7 @@ function layout({
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-tastemaster-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-tastemaster.png" />
-    <script>${ATTRIBUTION_SCRIPT}${APP_LINK_SCRIPT}</script>
+    <script>${ATTRIBUTION_SCRIPT}${APP_LINK_SCRIPT}${CTA_SCRIPT}</script>
     <script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
     <script defer src="/_vercel/insights/script.js"></script>
     <script>${GA_SCRIPT}</script>
@@ -185,11 +159,11 @@ function layout({
       .list { columns: 2 260px; margin: 0; padding-left: 18px; } .list li { margin: 3px 0; break-inside: avoid; }
       .badge { font-size: 11px; color: var(--accent); margin-left: 4px; }
       footer { margin-top: 48px; border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: 13px; }
-      footer .langs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }${PROMO_BAR_STYLE}${extraStyle}
+      footer .langs { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; }${extraStyle}
     </style>
   </head>
   <body>
-${promoBar(language)}    <header><div class="wrap">
+    <header><div class="wrap">
       <a class="brand" href="/?lang=${language}"><img src="/tastemaster-mark.svg" alt="" width="36" height="36" />TasteMaster365</a>
       <a class="nav" href="${hubPath(language)}">${esc(messages.allRecipes)}</a>
     </div></header>
@@ -271,7 +245,7 @@ export function renderRecipePage(source, recipes, language) {
       <ul class="ing">${(recipe.ingredients || []).map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
       <h2>${esc(messages.steps)}</h2>
       <ol class="steps">${(recipe.steps || []).map((step) => `<li>${esc(step)}</li>`).join('')}</ol>
-${signup ? offerSection(recipes.filter((item) => item.locked).length) : `      <a class="cta" href="${esc(appLink)}">${esc(messages.openInApp)}</a>`}`;
+${signup ? `${saveButton(recipe)}${saveSheet()}` : `      <a class="cta" href="${esc(appLink)}">${esc(messages.openInApp)}</a>`}`;
 
   const related = relatedRecipes(source, recipes).map((item) => localizeRecipe(item, language));
   const body = `      <article>
@@ -304,7 +278,7 @@ ${content}
     languages: SEO_LANGUAGES.filter((code) => !source.availableLanguages || source.availableLanguages.includes(code)),
     structuredData,
     body: signup ? `${body}\n${freeRecipeScript(source.id)}${LANDING_SCRIPT}` : body,
-    extraStyle: signup ? OFFER_STYLE : '',
+    extraStyle: signup ? SAVE_STYLE : '',
   });
 }
 
@@ -374,7 +348,6 @@ const OFFER_STYLE = `
       .offer { border: 2px solid var(--accent); background: var(--card); padding: 20px; margin: 28px 0; }
       .offer h2 { margin: 0 0 6px; }
       .offer p { margin: 0 0 12px; }
-      .offer .bfline { background: #0c0a09; color: #fff; padding: 8px 12px; font-size: 15px; }
       .offer form { display: grid; gap: 10px; max-width: 420px; }
       .offer label { font-size: 14px; color: var(--muted); }
       .offer input { display: block; width: 100%; margin-top: 4px; font: inherit; padding: 12px; border: 1px solid #d6d3d1; background: #fff; }
@@ -392,9 +365,6 @@ const OFFER_STYLE = `
 // with the Lenten menu. Same calls as the app: /api/auth/register and /api/billing/checkout.
 const LANDING_SCRIPT = `<script>
 (function () {
-  var now = Date.now(), sale = ${PROMO_CHECK};
-  var line = document.getElementById('offer-bf');
-  if (line && sale) line.hidden = false;
   var form = document.getElementById('offer-form');
   if (!form) return;
   // Where people drop off: the box came into view (once per visit) and the button was pressed.
@@ -402,6 +372,14 @@ const LANDING_SCRIPT = `<script>
   var kind = form.getAttribute('data-kind') || (location.pathname.indexOf('/recipe/') > 0 ? 'recipe' : 'landing');
   var menu = form.getAttribute('data-menu') || 'postno';
   var appUrl = '/?menu=' + menu + '&lang=bg';
+  // "Запази рецептата": the recipe to save (set when the sheet opens) and where to land.
+  function recipe() { return form.getAttribute('data-recipe'); }
+  function target() { return recipe() ? '/?recipe=' + encodeURIComponent(recipe()) + '&lang=bg' : appUrl; }
+  window.tmSaveRecipe = function (id) {
+    try { sessionStorage.setItem('tm-saved-recipe', id); } catch (x) {}
+    return post('/api/auth/me', { favorite: id }).catch(function () {});
+  };
+  function saveFirst() { return recipe() ? window.tmSaveRecipe(recipe()) : Promise.resolve(); }
   function ev(name) {
     try { fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, plan: kind, attribution: attribution() }) }); } catch (x) {}
   }
@@ -428,9 +406,9 @@ const LANDING_SCRIPT = `<script>
     form.querySelector('button').disabled = true;
     var a = attribution();
     post('/api/auth/register', { email: form.email.value, password: form.password.value, attribution: a }).then(function (reg) {
-      if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="/?premium=1&menu=' + menu + '&lang=bg">Влез оттук</a>.');
+      if (reg.status === 409) return fail('Вече има профил с този имейл. <a href="' + (recipe() ? target() : '/?premium=1&menu=' + menu + '&lang=bg') + '">Влез оттук</a>.');
       if (!reg.ok) return fail((reg.data.error && reg.data.error.message) || reg.data.message || 'Профилът не можа да бъде създаден. Опитай пак.');
-      return startTrial(reg.data.user, a);
+      return saveFirst().then(function () { return startTrial(reg.data.user, a); });
     }).catch(function () { fail('Няма връзка. Опитай пак.'); });
   });
   // New account: the 7-day trial on the yearly plan, then the app with the Lenten menu.
@@ -456,8 +434,8 @@ const LANDING_SCRIPT = `<script>
     return reportSignup(user).then(function () {
       return post('/api/billing/checkout', { plan: 'yearly', attribution: a });
     }).then(function (c) {
-      try { sessionStorage.setItem('tm-after-premium', menu); } catch (x) {}
-      location.href = c.ok && c.data.url ? c.data.url : appUrl;
+      try { if (!recipe()) sessionStorage.setItem('tm-after-premium', menu); } catch (x) {}
+      location.href = c.ok && c.data.url ? c.data.url : target();
     });
   }
   // "Continue with Google" (Google's own button), not inside the Play app.
@@ -474,8 +452,10 @@ const LANDING_SCRIPT = `<script>
         var a = attribution();
         post('/api/auth/session', { credential: r.credential, attribution: a }).then(function (res) {
           if (!res.ok) return fail((res.data.error && res.data.error.message) || res.data.message || 'Входът с Google не успя. Опитай пак.');
-          if (res.data.created) return startTrial(res.data.user, a);
-          location.href = appUrl;
+          return saveFirst().then(function () {
+            if (res.data.created) return startTrial(res.data.user, a);
+            location.href = target();
+          });
         }).catch(function () { fail('Няма връзка. Опитай пак.'); });
       } });
       var box = document.getElementById('g-btn');
@@ -541,22 +521,78 @@ document.querySelectorAll('.filters button').forEach(function (button) {
 });
 </script>`;
 
-function offerSection(more) {
-  return `      <section class="offer" id="proba">
-        <h2>Хареса ли ти?</h2>
-        <p>Още ${more} рецепти и постно меню до Коледа, 7 дни безплатно, без карта.</p>
-        <p class="bfline" id="offer-bf" hidden>Черен петък до 30 ноември: годината е 19,99 € вместо 29,99 €, 10 € отстъпка.</p>
-${googleClientId() ? `        <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
-` : ''}        <form id="offer-form" novalidate>
-          <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
-          <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
-          <button type="submit">Започни 7 дни безплатно</button>
-          <p class="err" id="offer-err" role="alert" hidden></p>
-          <p class="note">Без карта. Ако не добавиш карта, пробата просто спира. Имаш профил? <a href="/?premium=1&amp;menu=postno&amp;lang=bg">Влез</a>.</p>
-        </form>
-      </section>
+// "Запази рецептата" (02.12.2026, Спас: first more people, sales later). Under every free
+// recipe a button saves it to the account's Favourites. Without an account it opens a sheet:
+// Google in one tap, or email and password. The new account also gets the 7-day trial
+// (quietly, no offer), so Google Ads counts every new account. Signed-in visitors save at once.
+export const SAVE_STYLE = `${OFFER_STYLE}
+      .save-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 420px; margin: 18px 0 4px; font: 600 18px system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--accent); color: #fff; border: 0; padding: 14px 18px; cursor: pointer; }
+      .save-btn:hover { background: var(--accent-dark); }
+      .save-btn svg { width: 20px; height: 20px; }
+      .save-sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; max-width: 420px; text-align: center; }
+      .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(28,25,23,.5); display: flex; align-items: flex-end; justify-content: center; }
+      .sheet[hidden] { display: none; }
+      .sheet .offer { position: relative; width: 100%; max-width: 460px; margin: 0; border: 0; border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
+      @media (min-width: 720px) { .sheet { align-items: center; } .sheet .offer { border-radius: 12px; } }
+      .sheet .x { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0; }
+      .sheet h2 { padding-right: 36px; }`;
+
+const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6z"/></svg>';
+
+function saveButton(recipe) {
+  return `          <button type="button" class="save-btn" data-save-recipe="${esc(recipe.id.toUpperCase())}" data-title="${esc(recipe.title)}" data-cta="save-recipe">${HEART}Запази рецептата</button>
+          <p class="save-sub">Безплатно, с Google или имейл</p>
 `;
 }
+
+function saveSheet() {
+  return `      <div class="sheet" id="save-sheet" hidden>
+        <section class="offer" role="dialog" aria-modal="true" aria-labelledby="save-title">
+          <button type="button" class="x" id="save-x" aria-label="Затвори">×</button>
+          <h2 id="save-title">Запази рецептата</h2>
+          <p>Отива в твоите Любими в TasteMaster365. Профилът е безплатен.</p>
+${googleClientId() ? `          <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
+` : ''}          <form id="offer-form" data-kind="save" novalidate>
+            <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
+            <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
+            <button type="submit">Запази</button>
+            <p class="err" id="offer-err" role="alert" hidden></p>
+            <p class="note">Имаш профил? <a id="save-login" href="/?lang=bg">Влез</a>.</p>
+          </form>
+        </section>
+      </div>
+${SAVE_SCRIPT}`;
+}
+
+// A signed-in visitor saves right away; anyone else gets the sheet. The form remembers
+// which recipe (data-recipe), and the sign-up script saves it after the account is made.
+const SAVE_SCRIPT = `<script>
+(function () {
+  var sheet = document.getElementById('save-sheet');
+  var form = document.getElementById('offer-form');
+  var opened = false;
+  var signedIn = fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return Boolean(d && d.user); }).catch(function () { return false; });
+  function close() { sheet.hidden = true; document.body.style.overflow = ''; }
+  document.getElementById('save-x').addEventListener('click', close);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) close(); });
+  document.querySelectorAll('[data-save-recipe]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var id = b.getAttribute('data-save-recipe');
+      signedIn.then(function (yes) {
+        if (yes) return window.tmSaveRecipe(id).then(function () { location.href = '/?recipe=' + encodeURIComponent(id) + '&lang=bg'; });
+        form.setAttribute('data-recipe', id);
+        document.getElementById('save-title').textContent = 'Запази „' + b.getAttribute('data-title') + '“';
+        document.getElementById('save-login').href = '/?recipe=' + encodeURIComponent(id) + '&lang=bg';
+        sheet.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (!opened) { opened = true; document.dispatchEvent(new Event('tm-form-open')); }
+      });
+    });
+  });
+})();
+</script>`;
 
 // ---- /bg/postni-recepti for Google Ads (30.11.2026): as simple as it gets ----
 // Six whole recipes, no account and no offer; one button to the app's Lenten recipes.
@@ -585,7 +621,7 @@ const FULL_RECIPE_STYLE = `
       .card { position: relative; }
       .card img { height: auto; }`;
 
-function fullRecipe(source, messages) {
+function fullRecipe(source, messages, { save = false } = {}) {
   const recipe = localizeRecipe(source, 'bg');
   const minutes = Number(recipe.time) || null;
   const nutrition = source.nutrition;
@@ -604,7 +640,7 @@ function fullRecipe(source, messages) {
             <div><h3>${esc(messages.steps)}</h3>
             <ol class="steps">${(recipe.steps || []).map((step) => `<li>${esc(step)}</li>`).join('')}</ol></div>
           </div>
-          <a class="open" href="${esc(recipePath(recipe, 'bg'))}">Отвори само тази рецепта</a>
+${save ? saveButton(recipe) : ''}          <a class="open" href="${esc(recipePath(recipe, 'bg'))}">Отвори само тази рецепта</a>
         </div>
       </article>
 `;
@@ -614,8 +650,6 @@ function fullRecipe(source, messages) {
 
 
 
-const LENTEN_APP_LINK = '/?diet=plantBased&lang=bg';
-
 function landingBody({ lenten, messages }) {
   const byId = (id) => lenten.find((recipe) => recipe.id.toUpperCase() === id);
   const full = LANDING_FULL_IDS.map(byId).filter((recipe) => recipe && !recipe.locked);
@@ -624,8 +658,7 @@ function landingBody({ lenten, messages }) {
         <p class="lead">${full.length} български постни класики, цели, с продукти и стъпки. Без месо, мляко и яйца. Без регистрация, готви още днес.</p>
         <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
       </section>
-${full.map((recipe) => fullRecipe(recipe, messages)).join('')}      <p class="more-app"><a class="cta" href="${LENTEN_APP_LINK}">Още постни рецепти в приложението</a></p>
-`;
+${full.map((recipe) => fullRecipe(recipe, messages, { save: true })).join('')}${saveSheet()}${LANDING_SCRIPT}`;
 }
 
 export function renderLentenPage(recipes, language) {
@@ -678,7 +711,7 @@ ${LENTEN_FILTER_SCRIPT}`;
     canonical: LENTEN_PATHS[language],
     pathFor: (code) => LENTEN_PATHS[code],
     languages: LENTEN_LANGUAGES,
-    extraStyle: language === 'bg' ? `${LENTEN_STYLE}${TOPIC_LINKS_STYLE}${FULL_RECIPE_STYLE}` : LENTEN_STYLE,
+    extraStyle: language === 'bg' ? `${LENTEN_STYLE}${TOPIC_LINKS_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}` : LENTEN_STYLE,
     image: language === 'bg' ? lenten.find((recipe) => recipe.id === LENTEN_HERO_ID)?.image : undefined,
     structuredData: {
       '@context': 'https://schema.org',
@@ -728,9 +761,6 @@ export function renderNotFound(language) {
 
 // ---- "Постно меню до Коледа" (/bg/postno-menu): landing page for the menu inside the app ----
 
-// The menu lives in the app (?menu=postno); the landing page sends visitors to the free trial.
-const MENU_APP_LINK = '/?menu=postno&premium=1&lang=bg';
-export const menuSaleOn = (now = Date.now()) => promoActive(now);
 
 const MENU_TEASER = `      <a class="menu-teaser" href="${MENU_PATH}"><img src="/postno-menu/p-01.jpg" alt="" width="76" height="108" loading="lazy" /><div><b>Постно меню до Коледа</b><span>4 седмици вечери, списъци за пазаруване и 9 ястия за Бъдни вечер. <em>В приложението, 7 дни безплатно</em></span></div></a>
 `;
@@ -772,15 +802,12 @@ const MENU_STYLE = `
       .m-final h2 { color: #fffaf2; margin: 0 0 6px; }
       .m-final p { margin: 0 0 16px; color: #cfe5e3; }
       .m-final .m-buy { max-width: 420px; margin: 0 auto; }
-      .m-final .m-note { color: #cfe5e3; }
-      #menu.sale .only-regular, #menu:not(.sale) .only-sale { display: none; }`;
+      .m-final .m-note { color: #cfe5e3; }`;
 
-// The offer switches by date on its own: the server renders today's state and the
-// page script re-checks with the visitor's clock (the CDN may hold an older copy).
+// menu_click: a buy button on the menu pages (it opens the app's trial dialog).
 const MENU_SCRIPT = `<script>
 (function () {
-  var m = document.getElementById('menu'), now = Date.now();
-  m.classList.toggle('sale', ${PROMO_CHECK});
+  var m = document.getElementById('menu');
   m.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a.m-buy');
     if (!a) return;
@@ -788,27 +815,28 @@ const MENU_SCRIPT = `<script>
     try { attribution = JSON.parse(localStorage.getItem('tm_attribution') || 'null'); } catch (err) {}
     try {
       fetch('/api/events', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'menu_click', plan: m.classList.contains('sale') ? 'trial_promo' : 'trial', attribution: attribution }) });
+        body: JSON.stringify({ name: 'menu_click', plan: 'trial', attribution: attribution }) });
     } catch (err) {}
   });
 })();
 </script>`;
 
-const MENU_BUY = `<a class="m-buy" href="${MENU_APP_LINK}">Започни 7 дни безплатно, без карта</a>`;
 const MENU_NOTE = '<p class="m-note">Без карта. Ако не добавиш карта, пробата просто спира.</p>';
 
-export function renderMenuPage(now = Date.now()) {
-  const sale = menuSaleOn(now);
-  const body = `      <div id="menu"${sale ? ' class="sale"' : ''}>
+// The menu lives in the app (?menu=postno); the page sends visitors to the free trial.
+const MENU_APP_LINK = '/?menu=postno&premium=1&lang=bg';
+const MENU_BUY = `<a class="m-buy" href="${MENU_APP_LINK}">Започни 7 дни безплатно, без карта</a>`;
+
+export function renderMenuPage() {
+  const body = `      <div id="menu">
 ${MENU_SCRIPT}
       <section class="m-hero">
-        <img class="m-cover" src="/postno-menu/p-01.jpg" alt="Корица: Постно меню до Коледа" width="1000" height="1415" />
+        <img class="m-cover" src="/postno-menu/w/p-01-460.webp" srcset="/postno-menu/w/p-01-460.webp 460w, /postno-menu/w/p-01-760.webp 760w" sizes="(min-width: 760px) 380px, 230px" alt="Корица: Постно меню до Коледа" width="1000" height="1415" fetchpriority="high" />
         <div>
           <div class="m-kicker">В приложението TasteMaster365</div>
           <h1>Постно меню <i>до Коледа</i></h1>
           <p class="m-lead">Какво да сготвиш тази вечер, решено за целия пост. Четири седмици постни вечери, готови списъци за пазаруване и трапеза за Бъдни вечер.</p>
-          <div class="m-price only-regular"><b>4,99 €</b><small>на месец след 7-те безплатни дни. Или 29,99 € на година.</small></div>
-          <div class="m-price only-sale"><b>19,99 €</b><s>29,99 €</s><span>ЧЕРЕН ПЕТЪК 27–30.11</span><small>за цяла година след 7-те безплатни дни, по-малко от 1,70 € на месец. После 29,99 € на година.</small></div>
+          <div class="m-price"><b>4,99 €</b><small>на месец след 7-те безплатни дни. Или 29,99 € на година.</small></div>
           ${MENU_BUY}
           ${MENU_NOTE}
         </div>
@@ -823,7 +851,7 @@ ${MENU_SCRIPT}
         <li><b>PDF за печат</b>с всички рецепти, за абонатите</li>
       </ul>
       <h2>Разгледай страниците</h2>
-      <div class="m-pages">${MENU_PAGES.map((page) => `<figure><img src="${page.src}" alt="${esc(page.alt)}" width="1000" height="1415" loading="lazy" /><figcaption>${esc(page.alt)}</figcaption></figure>`).join('')}</div>
+      <div class="m-pages">${MENU_PAGES.map((page) => `<figure><img src="${page.src.replace(/^\/postno-menu\/(p-\d+)\.jpg$/, '/postno-menu/w/$1-480.webp')}" alt="${esc(page.alt)}" width="1000" height="1415" loading="lazy" /><figcaption>${esc(page.alt)}</figcaption></figure>`).join('')}</div>
 ${topicLinks('Още постни теми')}${FESTIVE_TEASER}      <section class="m-final">
         <h2>Постът е до 24 декември</h2>
         <p>Отвори менюто днес и пазарувай веднъж седмично. Освен него получаваш и всички рецепти в приложението.</p>
@@ -905,8 +933,7 @@ ${MENU_SCRIPT}
           <div class="m-kicker">В приложението TasteMaster365</div>
           <h1>Празнично меню <i>за Коледа и Нова година</i></h1>
           <p class="m-lead">Бъдни вечер, коледна трапеза и новогодишна вечеря за 6 до 8 души. Какво да сготвиш, кога да го приготвиш и какво да купиш, събрано на едно място.</p>
-          <div class="m-price only-regular"><b>4,99 €</b><small>на месец след 7-те безплатни дни. Или 29,99 € на година.</small></div>
-          <div class="m-price only-sale"><b>19,99 €</b><s>29,99 €</s><span>ЧЕРЕН ПЕТЪК 27–30.11</span><small>за цяла година след 7-те безплатни дни, по-малко от 1,70 € на месец. После 29,99 € на година.</small></div>
+          <div class="m-price"><b>4,99 €</b><small>на месец след 7-те безплатни дни. Или 29,99 € на година.</small></div>
           ${FESTIVE_BUY}
           ${MENU_NOTE}
         </div>

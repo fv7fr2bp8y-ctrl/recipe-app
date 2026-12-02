@@ -6,6 +6,7 @@ import Header from './components/Header';
 import SearchBar from './components/SearchBar';
 import RecipeCard from './components/RecipeCard';
 import RecipeDetail from './components/RecipeDetail';
+import FavoritesStrip from './components/FavoritesStrip';
 import DailyRecipe from './components/DailyRecipe';
 import PremiumGate from './components/PremiumGate';
 import AccountDialog from './components/AccountDialog';
@@ -89,7 +90,15 @@ function RecipeApp() {
     new URLSearchParams(window.location.search).get('diet') === 'plantBased' ? { plantBased: true } : {}
   ));
   const [section, setSection] = useState(ALL_FILTER);
-  const [viewRecipeId, setViewRecipeId] = useState(() => new URLSearchParams(window.location.search).get('recipe'));
+  // Saved on the site ("Запази рецептата"): that recipe opens and the toast says it is in Favourites.
+  const [savedFromSite] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('tm-saved-recipe');
+      sessionStorage.removeItem('tm-saved-recipe');
+      return saved;
+    } catch { return null; }
+  });
+  const [viewRecipeId, setViewRecipeId] = useState(() => new URLSearchParams(window.location.search).get('recipe') || savedFromSite);
   // ?premium=1 (from the landing pages) opens the subscription dialog right away.
   const [showPremium, setShowPremium] = useState(() => new URLSearchParams(window.location.search).get('premium') === '1');
   const [premiumRecipe, setPremiumRecipe] = useState(null);
@@ -103,7 +112,9 @@ function RecipeApp() {
   const [showAccount, setShowAccount] = useState(false);
   // Plan picked in PremiumGate before sign-up; the trial starts right after registration.
   const [pendingPlan, setPendingPlan] = useState(null);
-  const [toast, setToast] = useState('');
+  // A recipe whose heart was pressed before signing in; it is saved right after.
+  const [pendingFavorite, setPendingFavorite] = useState(null);
+  const [toast, setToast] = useState(() => (savedFromSite ? messages.savedToast : ''));
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const syncing = false;
   const {
@@ -210,6 +221,13 @@ function RecipeApp() {
     }
   }, []);
 
+  // Saved on the site ("Запази рецептата"): the toast clears itself after a moment.
+  useEffect(() => {
+    if (!savedFromSite) return undefined;
+    const timer = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [savedFromSite]);
+
   useEffect(() => {
     if (playApp) return undefined;
     const params = new URLSearchParams(window.location.search);
@@ -284,6 +302,29 @@ function RecipeApp() {
     registerRecipeView(recipe.id);
     setViewRecipeId(recipe.id);
     window.history.replaceState({}, '', `${baseQuery ? `${baseQuery}&` : '?'}recipe=${encodeURIComponent(recipe.id)}`);
+  };
+
+  const favoriteIds = account.favorites;
+  const favoriteRecipes = useMemo(() => {
+    const byId = new Map(recipes.map((recipe) => [recipe.id, recipe]));
+    return favoriteIds.map((id) => byId.get(id)).filter(Boolean);
+  }, [recipes, favoriteIds]);
+  const toggleSave = (recipe) => {
+    if (!account.user) {
+      setPendingFavorite(recipe.id);
+      setShowAccount(true);
+      return;
+    }
+    const saved = !favoriteIds.includes(recipe.id);
+    account.setFavorite(recipe.id, saved);
+  };
+  const savePending = async () => {
+    if (!pendingFavorite) return;
+    const id = pendingFavorite;
+    setPendingFavorite(null);
+    await account.setFavorite(id, true);
+    setToast(messages.savedToast);
+    window.setTimeout(() => setToast(''), 2600);
   };
 
   // key: MENU_PARAM, FESTIVE_PARAM or null to go back to the catalog.
@@ -419,6 +460,7 @@ function RecipeApp() {
         ) : (
         <>
         {/* The two menu banners are gone (01.12.2026, Спас): the menus open only from their links (?menu=). */}
+        {!loading && account.user && <FavoritesStrip recipes={favoriteRecipes} onOpen={openRecipe} messages={messages} />}
         {!loading && (
           <DailyRecipe
             recipe={dailyRecipe}
@@ -513,6 +555,8 @@ function RecipeApp() {
           recipe={viewRecipe}
           onClose={() => { setViewRecipeId(null); window.history.replaceState({}, '', baseQuery || window.location.pathname); }}
           onShare={share}
+          saved={favoriteIds.includes(viewRecipe.id)}
+          onToggleSave={playApp && !playPlans && !account.user ? undefined : toggleSave}
           messages={messages}
         />
       )}
@@ -548,17 +592,18 @@ function RecipeApp() {
       )}
       {showAccount && (
         <AccountDialog
-          onClose={() => { setShowAccount(false); setPendingPlan(null); }}
+          onClose={() => { setShowAccount(false); setPendingPlan(null); setPendingFavorite(null); }}
           allowRegistration={!playApp || Boolean(playPlans)}
-          initialMode={pendingPlan ? 'register' : 'login'}
+          initialMode={pendingPlan || pendingFavorite ? 'register' : 'login'}
           onLogin={async (credentials) => {
-            if (await account.login(credentials)) { setShowAccount(false); setPendingPlan(null); }
+            if (await account.login(credentials)) { setShowAccount(false); setPendingPlan(null); await savePending(); }
           }}
           language={language}
           onGoogle={CLIENT_ID && !playApp ? async (credential) => {
             const result = await account.google(credential);
             if (!result) return;
             setShowAccount(false);
+            await savePending();
             const plan = pendingPlan;
             setPendingPlan(null);
             // A new account from Google starts the 7-day trial right away, like a new
@@ -568,6 +613,7 @@ function RecipeApp() {
           onRegister={async (details) => {
             if (!(await account.register(details))) return;
             setShowAccount(false);
+            await savePending();
             const plan = pendingPlan;
             setPendingPlan(null);
             // New profile from the trial button: start the 7-day trial without a second click.
