@@ -23,6 +23,12 @@ export const FREE_RECIPE_IDS = [
   'PB-C030',
   'BR-C054',
   'FF-C066',
+  // "Никулден" (/bg/nikulden, 03.12.2026): the five fish recipes are open in full.
+  'XM-C015',
+  'XM-C016',
+  'XM-C017',
+  'XM-C018',
+  'XM-C019',
 ];
 
 export const FREE_RECIPE_LIMIT = FREE_RECIPE_IDS.length;

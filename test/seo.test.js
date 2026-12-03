@@ -274,3 +274,27 @@ test('the sitemap is an index of per-language maps, every address with a lastmod
   }
   assert.equal(renderSitemap(recipes, 'xx'), null);
 });
+
+test('the Nikulden page shows the five fish recipes in full, each saved with a free account, and is in the sitemap', async () => {
+  const { renderNikuldenPage, NIKULDEN_IDS, NIKULDEN_PATH } = await import('../server/seo.js');
+  const recipe = (id, extra = {}) => ({
+    id,
+    title: `Риба ${id}`,
+    image: 'https://example.com/a.jpg',
+    time: '40',
+    ingredients: ['1 шаран'],
+    steps: ['Изпечи.'],
+    translations: { bg: { title: `Риба ${id}`, ingredients: ['1 шаран'], steps: ['Изпечи.'] } },
+    ...extra,
+  });
+  const recipes = [...NIKULDEN_IDS.map((id) => recipe(id)), recipe('SEA-C033', { locked: true })];
+  const html = renderNikuldenPage(recipes);
+  assert.match(html, /<h1>Никулден: рибата на трапезата<\/h1>/);
+  assert.equal((html.match(/<article class="full"/g) || []).length, 5);
+  assert.equal((html.match(/data-save-recipe="XM-C01\d"/g) || []).length, 5);
+  assert.match(html, /id="offer-form" data-kind="save"/);
+  assert.match(html, /Още риба от света/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/nikulden"/);
+  assert.doesNotMatch(html, /—/);
+  assert.match(renderSitemap([], 'pages'), new RegExp(`<loc>https://tastemaster365\\.com${NIKULDEN_PATH}</loc><lastmod>2026-12-03</lastmod>`));
+});

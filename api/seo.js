@@ -1,5 +1,5 @@
 import {
-  SITE, findRecipe, renderMenuThanks, inLanguage, publicCatalog, renderFestivePage, renderHubPage, renderLentenPage, renderMenuPage, renderTopicPage, renderNotFound, renderRecipePage, renderSitemap,
+  SITE, findRecipe, renderNikuldenPage, renderMenuThanks, inLanguage, publicCatalog, renderFestivePage, renderHubPage, renderLentenPage, renderMenuPage, renderTopicPage, renderNotFound, renderRecipePage, renderSitemap,
 } from '../server/seo.js';
 import { localizeRecipe } from '../src/i18n.js';
 import {
@@ -51,6 +51,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     if (page === 'hub') return res.status(200).send(renderHubPage(recipes.filter(inLanguage(language)), language));
     if (page === 'festive') return res.status(200).send(renderFestivePage(recipes));
+    if (page === 'nikulden') return res.status(200).send(renderNikuldenPage(recipes));
     if (page === 'topic') {
       const html = renderTopicPage(recipes, slug);
       return html ? res.status(200).send(html) : res.status(404).send(renderNotFound('bg'));

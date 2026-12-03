@@ -34,8 +34,8 @@ global.fetch = async () => ({
 test('free catalog exposes full details for the free recipes only', async () => {
   const { catalogForAccess } = await import('../server/recipes.js');
   const catalog = await catalogForAccess(false);
-  // 18 sheet rows plus the 14 festive recipes from server/data.
-  assert.equal(catalog.length, 32);
+  // 18 sheet rows plus the 19 festive and Nikulden recipes from server/data.
+  assert.equal(catalog.length, 37);
   assert.equal(catalog.filter((recipe) => !recipe.locked).length, FREE_RECIPE_IDS.length);
   assert.deepEqual(catalog[0].ingredients, ['2 яйца', '1 щипка сол']);
   assert.deepEqual(catalog.filter((recipe) => !recipe.locked).map((recipe) => recipe.id), FREE_RECIPE_IDS);
@@ -50,9 +50,9 @@ test('free catalog exposes full details for the free recipes only', async () => 
 test('premium catalog exposes every recipe', async () => {
   const { catalogForAccess } = await import('../server/recipes.js');
   const catalog = await catalogForAccess(true);
-  assert.equal(catalog.length, 32);
+  assert.equal(catalog.length, 37);
   const festive = catalog.filter((recipe) => recipe.id.startsWith('XM-'));
-  assert.equal(festive.length, 14);
+  assert.equal(festive.length, 19);
   assert.equal(festive.every((recipe) => recipe.availableLanguages.join() === 'bg' && recipe.collection === 'Празнично'), true);
   assert.equal(festive.every((recipe) => recipe.image.startsWith('/praznichno-menu/')), true);
   assert.equal(catalog.every((recipe) => recipe.locked === false), true);

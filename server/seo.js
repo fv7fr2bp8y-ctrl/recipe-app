@@ -746,6 +746,7 @@ const PAGE_DATES = {
   [MENU_PATH]: '2026-12-02',
   '/bg/postni-recepti': '2026-12-02',
   '/en/lenten-recipes': '2026-11-18',
+  '/bg/nikulden': '2026-12-03',
   topic: '2026-11-19',
   'topic:badni-vecher': '2026-12-01',
 };
@@ -773,6 +774,7 @@ export function sitemapEntries(recipes) {
     { loc: `${SITE}/`, lastmod: latest([everything, ...Object.values(PAGE_DATES)]) },
     { loc: `${SITE}${FESTIVE_PATH}`, lastmod: PAGE_DATES[FESTIVE_PATH] },
     { loc: `${SITE}${MENU_PATH}`, lastmod: PAGE_DATES[MENU_PATH] },
+    { loc: `${SITE}/bg/nikulden`, lastmod: PAGE_DATES['/bg/nikulden'] },
     ...TOPICS.map((topic) => ({ loc: `${SITE}${topicPath(topic)}`, lastmod: PAGE_DATES[`topic:${topic.slug}`] || PAGE_DATES.topic })),
     ...LENTEN_LANGUAGES.map((language) => ({ loc: `${SITE}${LENTEN_PATHS[language]}`, lastmod: PAGE_DATES[LENTEN_PATHS[language]] || PAGE_DATES.topic })),
   ];
@@ -1285,6 +1287,84 @@ ${BADNI_SCRIPT}${LANDING_SCRIPT}`;
           { '@type': 'ListItem', position: 1, name: 'Начало', item: `${SITE}/` },
           { '@type': 'ListItem', position: 2, name: 'Постни рецепти', item: `${SITE}${LENTEN_PATHS.bg}` },
           { '@type': 'ListItem', position: 3, name: BADNI_COPY.h1, item: `${SITE}${path}` },
+        ],
+      },
+    ],
+    body,
+  });
+}
+
+// ---- /bg/nikulden (03.12.2026): fish for St Nicholas Day, 6 December ----
+// The traditional dishes in a few words, the five Bulgarian fish recipes in full, each with
+// "Запази рецептата" (free account, the recipe goes to Favourites), then fish from the world.
+export const NIKULDEN_PATH = '/bg/nikulden';
+export const NIKULDEN_IDS = ['XM-C015', 'XM-C016', 'XM-C017', 'XM-C018', 'XM-C019'];
+const NIKULDEN_MORE_IDS = ['SEA-C033', 'SEA-C105', 'SEA-C104', 'SEA-C119', 'SEA-C039', 'SEA-C062', 'SEA-C070', 'GF-C018'];
+
+const NIKULDEN_COPY = {
+  title: 'Никулден: рецепти за шаран и рибена чорба · TasteMaster365',
+  description: 'Какво се готви на Никулден, 6 декември: пълнен шаран с ориз и орехи, пържен шаран, рибена чорба, рибник и пъстърва на фурна. Цели рецепти с количества.',
+  h1: 'Никулден: рибата на трапезата',
+  lead: 'На 6 декември празнуваме свети Никола, покровителя на моряците и рибарите. На трапезата се слага риба, най-често шаран: пълнен с ориз и орехи, пържен или печен, а до него рибена чорба и рибник. Ето петте ястия с цели рецепти.',
+  tradition: 'Шаранът за Никулден се купува цял. Главата му се пази, а костта от главата, във формата на кръстче, се носи за здраве. Рибата се прекадява и се раздава на съседите, а трапезата се вдига чак вечерта. Празникът е в Коледния пост, но рибата е разрешена.',
+};
+
+const NIKULDEN_STYLE = `
+      .crumbs { font-size: 13px; color: var(--muted); margin-top: 18px; }
+      .crumbs a { color: var(--muted); }
+      .nik-hero { background: #1c1917; color: #fafaf9; padding: 22px 20px; margin: 16px 0 8px; }
+      .nik-hero h1 { color: #fcd34d; margin: 0 0 8px; }
+      .nik-hero p { margin: 0 0 10px; color: #e7e5e4; }
+      .nik-hero .jump { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+      .nik-hero .jump a { display: inline-block; border: 1px solid #a8a29e; border-radius: 999px; background: transparent; color: #fafaf9; padding: 6px 10px; font-size: 14px; text-decoration: none; }
+      .nik-hero .jump a:hover { border-color: #fcd34d; color: #fcd34d; background: transparent; }
+      .nik-note { font-size: 15px; color: #44403c; background: var(--card); border: 1px solid var(--line); padding: 12px 14px; margin: 16px 0 24px; }`;
+
+export function renderNikuldenPage(recipes) {
+  const messages = getMessages('bg');
+  const byId = new Map(recipes.map((recipe) => [recipe.id.toUpperCase(), recipe]));
+  const full = NIKULDEN_IDS.map((id) => byId.get(id)).filter((recipe) => recipe && !recipe.locked);
+  const more = NIKULDEN_MORE_IDS.map((id) => byId.get(id)).filter(Boolean).map((recipe) => localizeRecipe(recipe, 'bg'));
+  const card = (recipe) => `<a class="card" href="${esc(recipePath(recipe, 'bg'))}"><img src="${esc(photo(recipe.image, PHOTO.card))}" alt="" loading="lazy" width="400" height="300" /><span>${esc(recipe.title)}</span></a>`;
+  const body = `      <nav class="crumbs" aria-label="Навигация"><a href="/?lang=bg">Начало</a> › ${esc(NIKULDEN_COPY.h1)}</nav>
+      <section class="nik-hero">
+        <h1>${esc(NIKULDEN_COPY.h1)}</h1>
+        <p>${esc(NIKULDEN_COPY.lead)}</p>
+        <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
+      </section>
+      <p class="nik-note">${esc(NIKULDEN_COPY.tradition)}</p>
+${full.map((recipe) => fullRecipe(recipe, messages, { save: true })).join('')}${more.length ? `      <h2>Още риба от света</h2>
+      <div class="grid">${more.map(card).join('')}</div>
+` : ''}${saveSheet()}${LANDING_SCRIPT}`;
+
+  return layout({
+    language: 'bg',
+    title: NIKULDEN_COPY.title,
+    description: NIKULDEN_COPY.description,
+    canonical: NIKULDEN_PATH,
+    image: full[0]?.image,
+    pathFor: () => NIKULDEN_PATH,
+    languages: ['bg'],
+    extraStyle: `${TOPIC_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}${NIKULDEN_STYLE}`,
+    structuredData: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: NIKULDEN_COPY.h1,
+        numberOfItems: full.length,
+        itemListElement: full.map((recipe, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          url: `${SITE}${recipePath(localizeRecipe(recipe, 'bg'), 'bg')}`,
+          name: localizeRecipe(recipe, 'bg').title,
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Начало', item: `${SITE}/` },
+          { '@type': 'ListItem', position: 2, name: NIKULDEN_COPY.h1, item: `${SITE}${NIKULDEN_PATH}` },
         ],
       },
     ],
