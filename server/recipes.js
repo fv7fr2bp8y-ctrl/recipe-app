@@ -276,6 +276,7 @@ function lockedPreview(recipe) {
       }]
     ))),
     availableLanguages: recipe.availableLanguages,
+    ...(recipe.pendingLanguages ? { pendingLanguages: recipe.pendingLanguages } : {}),
     locked: true,
   };
 }
@@ -285,13 +286,14 @@ function lockedPreview(recipe) {
 // only a cold instance (or a copy older than CACHE_MAX_STALE_MS) waits for the sheet.
 const CACHE_FRESH_MS = 5 * 60 * 1000;
 const CACHE_MAX_STALE_MS = 6 * 60 * 60 * 1000;
-let cache = { loadedAt: 0, recipes: [] };
+let cache = { loadedAt: 0, recipes: [], rows: new Map(), complete: true };
 let pendingLoad = null;
 
 // While Google Sheets recalculates (translation formulas), the CSV export can say
-// "Loading..." in hundreds of cells. Such a copy is never shown: try again a few times,
-// keep the copy already in memory, and only on a cold start use it with those cells empty
-// (marked stale, so the next request loads a fresh copy).
+// "Loading..." in hundreds of cells. Such a cell is never shown: try again a few times,
+// then fill it from the copy already in memory. A cell with no earlier value stays empty
+// and its language is "pending" for that recipe (not missing), so pages answer
+// "try again" instead of redirecting, and the catalog is marked stale to load again soon.
 const SHEET_LOADING = 'Loading...';
 export const SHEET_RETRY_DELAY_MS = { value: 1500 };
 
@@ -302,22 +304,50 @@ async function downloadSheet() {
     const response = await fetch(MASTER_SHEET_CSV_URL, { cache: 'no-store' });
     if (!response.ok) throw new Error(`Master sheet failed: ${response.status}`);
     text = await response.text();
-    if (!text.includes(SHEET_LOADING)) return { text, complete: true };
+    if (!text.includes(SHEET_LOADING)) return text;
   }
-  if (cache.recipes.length) throw new Error('Master sheet still loading; keeping the previous catalog');
-  console.warn('master_sheet_loading_cold_start');
-  return { text, complete: false };
+  console.warn('master_sheet_loading', { cached: cache.recipes.length > 0 });
+  return text;
+}
+
+const languageOfColumn = (header) => LANGUAGES.find((language) => header.endsWith(`_${language}`)) || 'bg';
+
+function fillLoadingCells(row, previous) {
+  const pending = new Set();
+  const filled = { ...row };
+  for (const [header, value] of Object.entries(row)) {
+    if (value !== SHEET_LOADING) continue;
+    const earlier = previous?.[header];
+    if (earlier) filled[header] = earlier;
+    else {
+      filled[header] = '';
+      pending.add(languageOfColumn(header));
+    }
+  }
+  return { row: filled, pending: [...pending] };
 }
 
 async function fetchMasterRecipes() {
-  const { text, complete } = await downloadSheet();
-  const matrix = parseCsv(text).map((cells) => (complete ? cells : cells.map((cell) => (cell === SHEET_LOADING ? '' : cell))));
-  const [headers, ...dataRows] = matrix;
+  const text = await downloadSheet();
+  const [headers, ...dataRows] = parseCsv(text);
+  let complete = true;
+  const rows = new Map();
   const mappedRecipes = dataRows
     .map((cells) => Object.fromEntries(headers.map((header, index) => [header, cells[index] || ''])))
-    .filter((row) => row.global_id && row.canonical_name_bg)
-    .filter((row) => row.status === 'ready' && row.recipe_quality === 'curated')
-    .map(mapRow);
+    .filter((row) => row.global_id && row.global_id !== SHEET_LOADING)
+    .map((sheetRow) => {
+      const { row, pending } = fillLoadingCells(sheetRow, cache.rows.get(sheetRow.global_id));
+      rows.set(row.global_id, row);
+      if (pending.length) complete = false;
+      return { row, pending };
+    })
+    .filter(({ row }) => row.canonical_name_bg)
+    .filter(({ row }) => row.status === 'ready' && row.recipe_quality === 'curated')
+    .map(({ row, pending }, index) => {
+      const recipe = mapRow(row, index);
+      const pendingLanguages = pending.filter((language) => !recipe.availableLanguages.includes(language));
+      return pendingLanguages.length ? { ...recipe, pendingLanguages } : recipe;
+    });
   const sheetIds = new Set(mappedRecipes.map((recipe) => recipe.id));
   const festive = FESTIVE_ROWS
     .filter((row) => !sheetIds.has(row.global_id))
@@ -327,9 +357,16 @@ async function fetchMasterRecipes() {
     delete publicRecipe._sourceOrder;
     return publicRecipe;
   });
-  cache = { recipes, loadedAt: complete ? Date.now() : Date.now() - CACHE_FRESH_MS };
+  if (!complete && cache.complete && cache.recipes.length) {
+    // A good catalog is never replaced by one with holes: keep it and try again later.
+    throw new Error('Master sheet still loading; keeping the previous catalog');
+  }
+  cache = { recipes, rows, complete, loadedAt: complete ? Date.now() : Date.now() - CACHE_FRESH_MS };
   return recipes;
 }
+
+// False while some translations are only "pending" (the sheet was still loading).
+export const catalogIsComplete = () => cache.complete;
 
 function refreshMasterRecipes() {
   if (!pendingLoad) {

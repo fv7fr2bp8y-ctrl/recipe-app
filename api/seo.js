@@ -6,10 +6,19 @@ import {
   LENTEN_LANGUAGES, SEO_LANGUAGES, recipeIdFromSlug, recipePath,
 } from '../src/seo-url.js';
 import { methodNotAllowed } from '../server/http.js';
+import { catalogIsComplete } from '../server/recipes.js';
 import { stripe } from '../server/stripe.js';
 import { menuPurchase } from '../server/menuSale.js';
 
 const CACHE = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
+
+// The recipe sheet was still loading on this server: say "try again soon" and let nobody
+// (browser, CDN, Google) keep the answer, instead of a redirect or a map with holes.
+function tryAgainSoon(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Retry-After', '120');
+  return res.status(503).send('Temporarily unavailable');
+}
 
 export default async function handler(req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) return methodNotAllowed(res, ['GET', 'HEAD']);
@@ -32,8 +41,11 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', CACHE);
 
     if (page === 'sitemap') {
+      if (!catalogIsComplete()) return tryAgainSoon(res);
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      return res.status(200).send(renderSitemap(recipes));
+      const xml = renderSitemap(recipes, req.query?.part || null);
+      if (!xml) return res.status(404).send('Not found');
+      return res.status(200).send(xml);
     }
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -50,6 +62,7 @@ export default async function handler(req, res) {
 
     const recipe = findRecipe(recipes, recipeIdFromSlug(slug));
     if (!recipe) return res.status(404).send(renderNotFound(language));
+    if (recipe.pendingLanguages?.includes(language)) return tryAgainSoon(res);
     const pageLanguage = inLanguage(language)(recipe) ? language : 'bg';
     const canonical = recipePath(localizeRecipe(recipe, pageLanguage), pageLanguage);
     if (`/${language}/recipe/${slug}` !== canonical) {

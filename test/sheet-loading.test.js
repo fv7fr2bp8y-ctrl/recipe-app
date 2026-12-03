@@ -28,3 +28,25 @@ test('on a cold start with only "Loading..." copies, the cells are left empty', 
   assert.equal(calls(), 3);
   assert.doesNotMatch(JSON.stringify(list), /Loading\.\.\./);
 });
+
+const DE_HEAD = `${HEAD},name_de,description_de,ingredients_de,steps_de`;
+const deCsv = (name) => `${DE_HEAD}\nBR-C001,Тест,ready,curated,България,a,b,${name},d,i,s\n`;
+
+test('a translation still loading is "pending", not missing, and is filled in from the next copy', async () => {
+  const recipes = await import(`../server/recipes.js?pending=${Date.now()}`);
+  recipes.SHEET_RETRY_DELAY_MS.value = 1;
+  serve([deCsv('Loading...')]);
+  let recipe = (await recipes.loadMasterRecipes()).find((r) => r.id === 'BR-C001');
+  assert.ok(!recipe.availableLanguages.includes('de'));
+  assert.deepEqual(recipe.pendingLanguages, ['de']);
+  assert.equal(recipes.catalogIsComplete(), false);
+
+  serve([deCsv('Test')]);
+  // The holey catalog is stale at once, so the next request loads again in the background.
+  await recipes.loadMasterRecipes();
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  recipe = (await recipes.loadMasterRecipes()).find((r) => r.id === 'BR-C001');
+  assert.ok(recipe.availableLanguages.includes('de'));
+  assert.equal(recipe.pendingLanguages, undefined);
+  assert.equal(recipes.catalogIsComplete(), true);
+});

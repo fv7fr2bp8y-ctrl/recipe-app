@@ -733,15 +733,68 @@ ${LENTEN_FILTER_SCRIPT}`;
   });
 }
 
-export function renderSitemap(recipes) {
-  const urls = [`${SITE}/`, `${SITE}${FESTIVE_PATH}`, `${SITE}${MENU_PATH}`, ...TOPICS.map((topic) => `${SITE}${topicPath(topic)}`), ...LENTEN_LANGUAGES.map((language) => `${SITE}${LENTEN_PATHS[language]}`)];
+// ---- Sitemaps (03.12.2026): an index at /sitemap.xml, one map for the fixed pages and one
+// per language for its recipes (with the language's hub), every address with <lastmod>.
+// lastmod is the last change of what the page shows: a recipe's own date from the sheet
+// (updated_at / created_at) when it is later, else the day its page last changed for all
+// recipes (11.07 the pages, 28.11 calories and macros on every recipe page).
+const RECIPE_PAGES_ADDED = '2026-11-07';
+const NUTRITION_ADDED = '2026-11-28';
+// The fixed pages: the date of their last visible change (git history of server/seo.js).
+const PAGE_DATES = {
+  [FESTIVE_PATH]: '2026-12-02',
+  [MENU_PATH]: '2026-12-02',
+  '/bg/postni-recepti': '2026-12-02',
+  '/en/lenten-recipes': '2026-11-18',
+  topic: '2026-11-19',
+  'topic:badni-vecher': '2026-12-01',
+};
+export const SITEMAP_PARTS = ['pages', ...SEO_LANGUAGES];
+
+const day = (value) => {
+  const time = Date.parse(value || '');
+  return Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
+};
+const latest = (dates) => dates.filter(Boolean).sort().at(-1) || '';
+
+export function recipeLastmod(recipe) {
+  return latest([day(recipe.updatedAt), day(recipe.createdAt), recipe.nutrition ? NUTRITION_ADDED : RECIPE_PAGES_ADDED]);
+}
+
+export function sitemapEntries(recipes) {
+  const parts = Object.fromEntries(SITEMAP_PARTS.map((part) => [part, []]));
   for (const language of SEO_LANGUAGES) {
-    urls.push(`${SITE}${hubPath(language)}`);
-    for (const recipe of recipes.filter(inLanguage(language))) urls.push(`${SITE}${recipePath(localizeRecipe(recipe, language), language)}`);
+    const entries = recipes.filter(inLanguage(language))
+      .map((recipe) => ({ loc: `${SITE}${recipePath(localizeRecipe(recipe, language), language)}`, lastmod: recipeLastmod(recipe) }));
+    parts[language] = [{ loc: `${SITE}${hubPath(language)}`, lastmod: latest(entries.map((entry) => entry.lastmod)) || RECIPE_PAGES_ADDED }, ...entries];
   }
+  const everything = latest(SEO_LANGUAGES.flatMap((language) => parts[language].map((entry) => entry.lastmod)));
+  parts.pages = [
+    { loc: `${SITE}/`, lastmod: latest([everything, ...Object.values(PAGE_DATES)]) },
+    { loc: `${SITE}${FESTIVE_PATH}`, lastmod: PAGE_DATES[FESTIVE_PATH] },
+    { loc: `${SITE}${MENU_PATH}`, lastmod: PAGE_DATES[MENU_PATH] },
+    ...TOPICS.map((topic) => ({ loc: `${SITE}${topicPath(topic)}`, lastmod: PAGE_DATES[`topic:${topic.slug}`] || PAGE_DATES.topic })),
+    ...LENTEN_LANGUAGES.map((language) => ({ loc: `${SITE}${LENTEN_PATHS[language]}`, lastmod: PAGE_DATES[LENTEN_PATHS[language]] || PAGE_DATES.topic })),
+  ];
+  return parts;
+}
+
+export const sitemapPath = (part) => `/sitemap-${part}.xml`;
+
+// The index (/sitemap.xml) when no part is given, else that part's <urlset>; null for an unknown part.
+export function renderSitemap(recipes, part = null) {
+  const parts = sitemapEntries(recipes);
+  if (!part) {
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${SITEMAP_PARTS.map((name) => `  <sitemap><loc>${SITE}${sitemapPath(name)}</loc><lastmod>${latest(parts[name].map((entry) => entry.lastmod))}</lastmod></sitemap>`).join('\n')}
+</sitemapindex>
+`;
+  }
+  if (!parts[part]) return null;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((url) => `  <url><loc>${esc(url)}</loc></url>`).join('\n')}
+${parts[part].map((entry) => `  <url><loc>${esc(entry.loc)}</loc><lastmod>${entry.lastmod}</lastmod></url>`).join('\n')}
 </urlset>
 `;
 }

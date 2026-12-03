@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recipeIdFromSlug, recipePath, slugify } from '../src/seo-url.js';
 import {
-  renderLentenPage, renderMenuPage, renderFestivePage, renderRecipePage, renderSitemap,
+  renderLentenPage, renderMenuPage, renderFestivePage, renderRecipePage, renderSitemap, SITEMAP_PARTS,
 } from '../server/seo.js';
+
+// Every address of every sitemap part (the index only lists the parts).
+const allMaps = (recipes) => SITEMAP_PARTS.map((part) => renderSitemap(recipes, part)).join('\n');
 
 test('recipe paths transliterate titles and round-trip the id', () => {
   assert.equal(slugify('Шопска салата'), 'shopska-salata');
@@ -35,7 +38,7 @@ test('sitemap and canonical links use the primary domain', () => {
   const recipe = {
     id: 'BR-C901', title: 'Тест', image: 'https://example.com/a.jpg', translations: { bg: { title: 'Тест' } }, locked: true,
   };
-  const urls = [...renderSitemap([recipe]).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  const urls = [...allMaps([recipe]).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.equal(urls.every((url) => url.startsWith('https://tastemaster365.com/')), true);
   assert.match(renderRecipePage(recipe, [recipe], 'bg'), /rel="canonical" href="https:\/\/tastemaster365\.com\//);
 });
@@ -64,7 +67,7 @@ test('lenten pages list only plant-based recipes; the Bulgarian one saves recipe
   assert.match(en, /\?premium=1&amp;lang=en/);
   assert.doesNotMatch(en, /BR-C001/i);
   assert.match(en, /All Lenten recipes \(2\)/);
-  const urls = [...renderSitemap(recipes).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  const urls = [...allMaps(recipes).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.ok(urls.includes('https://tastemaster365.com/bg/postni-recepti'));
   assert.ok(urls.includes('https://tastemaster365.com/en/lenten-recipes'));
 });
@@ -78,7 +81,7 @@ test('the Lenten menu page sends visitors to the trial, without the Black Friday
   assert.doesNotMatch(html, /Черен петък|ЧЕРЕН ПЕТЪК|19,99|id="bf"/);
   assert.doesNotMatch(html, /—/);
   assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/postno-menu"/);
-  assert.match(renderSitemap([]), /<loc>https:\/\/tastemaster365\.com\/bg\/postno-menu<\/loc>/);
+  assert.match(allMaps([]), /<loc>https:\/\/tastemaster365\.com\/bg\/postno-menu<\/loc>/);
 });
 
 test('the Bulgarian topic pages are complete, linked and in the sitemap', async () => {
@@ -86,7 +89,7 @@ test('the Bulgarian topic pages are complete, linked and in the sitemap', async 
   const { renderTopicPage } = await import('../server/seo.js');
   const { readFileSync } = await import('node:fs');
   const vercel = readFileSync(new URL('../vercel.json', import.meta.url), 'utf8');
-  const sitemap = renderSitemap([]);
+  const sitemap = allMaps([]);
   assert.equal(TOPICS.length, 10);
   for (const topic of TOPICS) {
     assert.ok(topic.title.length <= 60, topic.slug);
@@ -127,7 +130,7 @@ test('the festive menu page lists all three holidays and links to the trial', ()
 });
 
 test('a Bulgarian-only recipe is in the sitemap only in Bulgarian', () => {
-  const xml = renderSitemap([{ id: 'XM-C001', title: 'Баница с късмети', availableLanguages: ['bg'], translations: { bg: { title: 'Баница с късмети' } } }]);
+  const xml = allMaps([{ id: 'XM-C001', title: 'Баница с късмети', availableLanguages: ['bg'], translations: { bg: { title: 'Баница с късмети' } } }]);
   assert.match(xml, /\/bg\/recipe\/[^<]*xm-c001/i);
   assert.doesNotMatch(xml, /\/en\/recipe\/[^<]*xm-c001/i);
   assert.match(xml, /\/bg\/praznichno-menu</);
@@ -247,4 +250,27 @@ test('the Christmas Eve page lists the 11 dishes, opens the free ones in full an
   assert.match(html, /send_to: 'AW-18278475994\/RVtTCIHNzbYdENrR7YtE'/);
   assert.match(html, /rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/badni-vecher"/);
   assert.doesNotMatch(html, /—|postno-menu|kupi/);
+});
+
+test('the sitemap is an index of per-language maps, every address with a lastmod', () => {
+  const make = (id, extra = {}) => ({ id, title: id, translations: { bg: { title: `Рецепта ${id}` } }, ...extra });
+  const recipes = [
+    make('BR-C001', { nutrition: { kcal: 1 } }),
+    make('BR-C002', { updatedAt: '2026-12-01T10:00:00Z', nutrition: { kcal: 1 } }),
+    make('XM-C001', { availableLanguages: ['bg'] }),
+  ];
+  const index = renderSitemap(recipes);
+  assert.match(index, /^<\?xml[^]*<sitemapindex /);
+  assert.deepEqual([...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), SITEMAP_PARTS.map((part) => `https://tastemaster365.com/sitemap-${part}.xml`));
+  const bg = renderSitemap(recipes, 'bg');
+  assert.match(bg, /xm-c001[^<]*<\/loc><lastmod>2026-11-07<\/lastmod>/i);
+  assert.match(bg, /br-c001[^<]*<\/loc><lastmod>2026-11-28<\/lastmod>/i);
+  assert.match(bg, /br-c002[^<]*<\/loc><lastmod>2026-12-01<\/lastmod>/i);
+  assert.match(bg, /\/bg\/recipes<\/loc><lastmod>2026-12-01</);
+  assert.doesNotMatch(renderSitemap(recipes, 'en'), /xm-c001/i);
+  for (const part of SITEMAP_PARTS) {
+    const xml = renderSitemap(recipes, part);
+    assert.equal((xml.match(/<url>/g) || []).length, (xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length, part);
+  }
+  assert.equal(renderSitemap(recipes, 'xx'), null);
 });
