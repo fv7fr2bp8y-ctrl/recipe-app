@@ -84,6 +84,18 @@ test('the Lenten menu page sends visitors to the trial, without the Black Friday
   assert.match(allMaps([]), /<loc>https:\/\/tastemaster365\.com\/bg\/postno-menu<\/loc>/);
 });
 
+test('the Lenten menu button opens the sign-up on the page: email and password, no name', () => {
+  const html = renderMenuPage();
+  assert.match(html, /<div class="sheet" id="menu-sheet" hidden>/);
+  assert.match(html, /<form id="offer-form" data-kind="menu" data-menu="postno" novalidate>/);
+  const form = html.slice(html.indexOf('id="offer-form"'), html.indexOf('</form>'));
+  assert.match(form, /name="email"/);
+  assert.match(form, /name="password"/);
+  assert.doesNotMatch(form, /name="name"/);
+  assert.match(html, /\/api\/auth\/register/);
+  assert.match(html, /a\.m-buy/);
+});
+
 test('the Bulgarian topic pages are complete, linked and in the sitemap', async () => {
   const { TOPICS } = await import('../server/topics.js');
   const { renderTopicPage } = await import('../server/seo.js');

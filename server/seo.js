@@ -878,6 +878,57 @@ const MENU_SCRIPT = `<script>
 
 const MENU_NOTE = '<p class="m-note">Без карта. Ако не добавиш карта, пробата просто спира.</p>';
 
+// The buy button opens the sign-up right on the page (04.12.2026): Google in one tap, or
+// email and password, no name. The account starts the 7-day trial and opens the menu in
+// the app. Before, the button went to the app's price dialog and then a 3-field form,
+// and nobody got through. Signed-in visitors (and pages without JS) still go to the app.
+function menuSheet() {
+  return `      <div class="sheet" id="menu-sheet" hidden>
+        <section class="offer" role="dialog" aria-modal="true" aria-labelledby="menu-sheet-title">
+          <button type="button" class="x" id="menu-sheet-x" aria-label="Затвори">×</button>
+          <h2 id="menu-sheet-title">Отвори постното меню</h2>
+          <p>7 дни безплатно, без карта. Ако не добавиш карта, пробата просто спира.</p>
+${googleClientId() ? `          <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
+` : ''}          <form id="offer-form" data-kind="menu" data-menu="postno" novalidate>
+            <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
+            <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
+            <button type="submit">Отвори менюто</button>
+            <p class="err" id="offer-err" role="alert" hidden></p>
+            <p class="note">Имаш профил? <a href="${MENU_APP_LINK.replace(/&/g, '&amp;')}">Влез</a>.</p>
+          </form>
+        </section>
+      </div>
+${MENU_SHEET_SCRIPT}${LANDING_SCRIPT}`;
+}
+
+const MENU_SHEET_SCRIPT = `<script>
+(function () {
+  var sheet = document.getElementById('menu-sheet');
+  if (!sheet) return;
+  var opened = false;
+  var signedIn = fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return Boolean(d && d.user); }).catch(function () { return false; });
+  var known = null;
+  signedIn.then(function (yes) { known = yes; });
+  function close() { sheet.hidden = true; document.body.style.overflow = ''; }
+  document.getElementById('menu-sheet-x').addEventListener('click', close);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) close(); });
+  document.querySelectorAll('a.m-buy').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      if (known === true) return;
+      e.preventDefault();
+      signedIn.then(function (yes) {
+        if (yes) { location.href = a.href; return; }
+        sheet.hidden = false;
+        document.body.style.overflow = 'hidden';
+        if (!opened) { opened = true; document.dispatchEvent(new Event('tm-form-open')); }
+      });
+    });
+  });
+})();
+</script>`;
+
 // The menu lives in the app (?menu=postno); the page sends visitors to the free trial.
 const MENU_APP_LINK = '/?menu=postno&premium=1&lang=bg';
 const MENU_BUY = `<a class="m-buy" href="${MENU_APP_LINK}">Започни 7 дни безплатно, без карта</a>`;
@@ -913,7 +964,7 @@ ${topicLinks('Още постни теми')}${FESTIVE_TEASER}      <section cla
         ${MENU_BUY}
         ${MENU_NOTE}
       </section>
-      </div>`;
+${menuSheet()}      </div>`;
 
   return layout({
     language: 'bg',
@@ -923,7 +974,7 @@ ${topicLinks('Още постни теми')}${FESTIVE_TEASER}      <section cla
     image: `${SITE}/postno-menu/og.jpg`,
     pathFor: () => MENU_PATH,
     languages: ['bg'],
-    extraStyle: `${MENU_STYLE}${TOPIC_LINKS_STYLE}`,
+    extraStyle: `${MENU_STYLE}${TOPIC_LINKS_STYLE}${SAVE_STYLE}`,
     structuredData: {
       '@context': 'https://schema.org',
       '@type': 'WebPage',
