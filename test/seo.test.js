@@ -158,7 +158,7 @@ test('the Bulgarian Lenten page shows the classics in full, each with a save but
   const recipes = [make('PB-C140', true), make('PB-C122', false), make('XM-C013', false), make('XM-C014', false), make('PB-C038', false)];
   const html = renderLentenPage(recipes, 'bg');
   const full = [...html.matchAll(/<article class="full" id="r-([a-z0-9-]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(full, ['xm-c013', 'pb-c038', 'pb-c122', 'xm-c014']);
+  assert.deepEqual(full, ['xm-c014', 'xm-c013', 'pb-c038', 'pb-c122']);
   assert.match(html, /<li>500 г боб<\/li>/);
   assert.match(html, /<li>Свари боба\.<\/li>/);
   assert.doesNotMatch(html, /kupi|postno-menu|Черен петък/i);
@@ -167,8 +167,8 @@ test('the Bulgarian Lenten page shows the classics in full, each with a save but
   assert.equal([...html.matchAll(/id="save-sheet"/g)].length, 1);
   // One invitation to the Lenten menu, right after the first recipe.
   assert.equal([...html.matchAll(/<section class="invite"/g)].length, 1);
-  assert.ok(html.indexOf('<section class="invite"') > html.indexOf('id="r-xm-c013"'));
-  assert.ok(html.indexOf('<section class="invite"') < html.indexOf('id="r-pb-c038"'));
+  assert.ok(html.indexOf('<section class="invite"') > html.indexOf('id="r-xm-c014"'));
+  assert.ok(html.indexOf('<section class="invite"') < html.indexOf('id="r-xm-c013"'));
   assert.match(html, /data-menu-invite data-cta="menu-invite">Продължи с имейл/);
   assert.doesNotMatch(html, /—/);
 });

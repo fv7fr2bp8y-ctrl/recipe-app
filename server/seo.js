@@ -648,7 +648,7 @@ ${googleClientId() ? '        <div class="g" data-g-extra hidden></div>\n' : ''}
 
 // ---- /bg/postni-recepti for Google Ads (30.11.2026): as simple as it gets ----
 // Six whole recipes, no account and no offer; one button to the app's Lenten recipes.
-export const LANDING_FULL_IDS = ['XM-C013', 'PB-C038', 'PB-C122', 'BR-C018', 'PB-C102', 'XM-C014'];
+export const LANDING_FULL_IDS = ['XM-C014', 'XM-C013', 'PB-C038', 'PB-C122', 'BR-C018', 'PB-C102'];
 
 const FULL_RECIPE_STYLE = `
       .l-hero { margin: 20px 0 4px; }
