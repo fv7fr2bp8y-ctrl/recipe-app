@@ -165,6 +165,11 @@ test('the Bulgarian Lenten page shows the classics in full, each with a save but
   // Under each recipe, one "Запази рецептата" button; one sheet for all of them.
   assert.equal([...html.matchAll(/<button type="button" class="save-btn" data-save-recipe=/g)].length, full.length);
   assert.equal([...html.matchAll(/id="save-sheet"/g)].length, 1);
+  // One invitation to the Lenten menu, right after the first recipe.
+  assert.equal([...html.matchAll(/<section class="invite"/g)].length, 1);
+  assert.ok(html.indexOf('<section class="invite"') > html.indexOf('id="r-xm-c013"'));
+  assert.ok(html.indexOf('<section class="invite"') < html.indexOf('id="r-pb-c038"'));
+  assert.match(html, /data-menu-invite data-cta="menu-invite">Продължи с имейл/);
   assert.doesNotMatch(html, /—/);
 });
 
@@ -305,6 +310,9 @@ test('the Nikulden page shows the five fish recipes in full, each saved with a f
   assert.equal((html.match(/<article class="full"/g) || []).length, 5);
   assert.equal((html.match(/data-save-recipe="XM-C01\d"/g) || []).length, 5);
   assert.match(html, /id="offer-form" data-kind="save"/);
+  // The menu invitation comes right after the opening, before the first recipe.
+  assert.ok(html.indexOf('<section class="invite"') > html.indexOf('<h1>'));
+  assert.ok(html.indexOf('<section class="invite"') < html.indexOf('<article class="full"'));
   assert.match(html, /Още риба от света/);
   assert.match(html, /<link rel="canonical" href="https:\/\/tastemaster365\.com\/bg\/nikulden"/);
   assert.doesNotMatch(html, /—/);

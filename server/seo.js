@@ -462,6 +462,11 @@ const LANDING_SCRIPT = `<script>
       var draw = function () { google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, box.offsetWidth || 300) }); };
       // A form that opens on a button (/bg/badni-vecher) gets the Google button once it is visible.
       if (box.offsetWidth) draw(); else document.addEventListener('tm-form-open', draw, { once: true });
+      // The menu invitation on the recipe pages has its own Google button, in plain view.
+      document.querySelectorAll('[data-g-extra]').forEach(function (el) {
+        el.hidden = false;
+        google.accounts.id.renderButton(el, { theme: 'filled_blue', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'center', locale: 'bg', width: Math.min(400, el.offsetWidth || 300) });
+      });
     };
     document.head.appendChild(gs);
   }
@@ -550,12 +555,12 @@ function saveSheet() {
         <section class="offer" role="dialog" aria-modal="true" aria-labelledby="save-title">
           <button type="button" class="x" id="save-x" aria-label="Затвори">×</button>
           <h2 id="save-title">Запази рецептата</h2>
-          <p>Отива в твоите Любими в TasteMaster365. Профилът е безплатен.</p>
+          <p id="save-text">Отива в твоите Любими в TasteMaster365. Профилът е безплатен.</p>
 ${googleClientId() ? `          <div class="gsign" id="g-sign" data-client="${esc(googleClientId())}" hidden><div id="g-btn"></div><p class="or"><span>или с имейл</span></p></div>
 ` : ''}          <form id="offer-form" data-kind="save" novalidate>
             <label>Имейл<input name="email" type="email" required autocomplete="email" inputmode="email" /></label>
             <label>Парола, поне 8 знака<input name="password" type="password" required minlength="8" autocomplete="new-password" /></label>
-            <button type="submit">Запази</button>
+            <button type="submit" id="save-submit">Запази</button>
             <p class="err" id="offer-err" role="alert" hidden></p>
             <p class="note">Имаш профил? <a id="save-login" href="/?lang=bg">Влез</a>.</p>
           </form>
@@ -573,7 +578,17 @@ const SAVE_SCRIPT = `<script>
   var opened = false;
   var signedIn = fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { return Boolean(d && d.user); }).catch(function () { return false; });
-  function close() { sheet.hidden = true; document.body.style.overflow = ''; }
+  // Closed without saving: the next sign-up (say, from the menu invitation) is not for that recipe.
+  function close() { sheet.hidden = true; document.body.style.overflow = ''; form.removeAttribute('data-recipe'); }
+  function show(title, text, submit, login) {
+    document.getElementById('save-title').textContent = title;
+    document.getElementById('save-text').textContent = text;
+    document.getElementById('save-submit').textContent = submit;
+    document.getElementById('save-login').href = login;
+    sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+    if (!opened) { opened = true; document.dispatchEvent(new Event('tm-form-open')); }
+  }
   document.getElementById('save-x').addEventListener('click', close);
   sheet.addEventListener('click', function (e) { if (e.target === sheet) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) close(); });
@@ -583,16 +598,53 @@ const SAVE_SCRIPT = `<script>
       signedIn.then(function (yes) {
         if (yes) return window.tmSaveRecipe(id).then(function () { location.href = '/?recipe=' + encodeURIComponent(id) + '&lang=bg'; });
         form.setAttribute('data-recipe', id);
-        document.getElementById('save-title').textContent = 'Запази „' + b.getAttribute('data-title') + '“';
-        document.getElementById('save-login').href = '/?recipe=' + encodeURIComponent(id) + '&lang=bg';
-        sheet.hidden = false;
-        document.body.style.overflow = 'hidden';
-        if (!opened) { opened = true; document.dispatchEvent(new Event('tm-form-open')); }
+        show('Запази „' + b.getAttribute('data-title') + '“', 'Отива в твоите Любими в TasteMaster365. Профилът е безплатен.', 'Запази', '/?recipe=' + encodeURIComponent(id) + '&lang=bg');
+      });
+    });
+  });
+  // The menu invitation: the same form, for the Lenten menu (the new account opens it).
+  document.querySelectorAll('[data-menu-invite]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      signedIn.then(function (yes) {
+        if (yes) { location.href = '/?menu=postno&lang=bg'; return; }
+        form.removeAttribute('data-recipe');
+        show('Отвори постното меню', '7 дни безплатно, без карта. Ако не добавиш карта, пробата просто спира.', 'Отвори менюто', '/?menu=postno&premium=1&lang=bg');
       });
     });
   });
 })();
 </script>`;
+
+// The Lenten menu invitation on the recipe pages (04.12.2026). Until then the only reason
+// to make an account was "Запази рецептата", and nobody did: the page already gives the
+// recipe. The box offers what the page does not: the whole fast planned, with shopping
+// lists. Google in one tap right in the box; email opens the sheet in menu mode.
+const MENU_INVITE_STYLE = `
+      .invite { background: #134e4a; color: #f0fdfa; padding: 22px 20px; margin: 28px 0; border-radius: 4px; }
+      .invite .k { font: 700 12px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #fcd34d; margin: 0 0 6px; }
+      .invite h2 { color: #fff; margin: 0 0 10px; }
+      .invite ul { margin: 0 0 16px; padding-left: 20px; }
+      .invite li { margin: 4px 0; }
+      .invite .g { min-height: 44px; max-width: 400px; margin: 0 0 10px; }
+      .invite .g[hidden] { display: none; }
+      .invite .mail { display: block; width: 100%; max-width: 400px; font: 600 17px system-ui, -apple-system, "Segoe UI", sans-serif; background: transparent; color: #fff; border: 1px solid #99f6e4; padding: 11px 16px; cursor: pointer; }
+      .invite .mail:hover { background: rgba(255,255,255,.08); }
+      .invite .n { font-size: 13px; color: #ccfbf1; margin: 10px 0 0; }`;
+
+function menuInvite() {
+  return `      <section class="invite" aria-labelledby="invite-title">
+        <p class="k">Постно меню до Коледа</p>
+        <h2 id="invite-title">Какво да сготвиш до 24 декември, вече е решено</h2>
+        <ul>
+          <li>4 седмици постни вечери и десерт всяка седмица</li>
+          <li>Списък за пазаруване за всяка седмица, с количества</li>
+          <li>9 ястия за Бъдни вечер</li>
+        </ul>
+${googleClientId() ? '        <div class="g" data-g-extra hidden></div>\n' : ''}        <button type="button" class="mail" data-menu-invite data-cta="menu-invite">Продължи с имейл</button>
+        <p class="n">7 дни безплатно, без карта. Ако не добавиш карта, пробата просто спира.</p>
+      </section>
+`;
+}
 
 // ---- /bg/postni-recepti for Google Ads (30.11.2026): as simple as it gets ----
 // Six whole recipes, no account and no offer; one button to the app's Lenten recipes.
@@ -658,7 +710,7 @@ function landingBody({ lenten, messages }) {
         <p class="lead">${full.length} български постни класики, цели, с продукти и стъпки. Без месо, мляко и яйца. Без регистрация, готви още днес.</p>
         <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
       </section>
-${full.map((recipe) => fullRecipe(recipe, messages, { save: true })).join('')}${saveSheet()}${LANDING_SCRIPT}`;
+${full.map((recipe, index) => fullRecipe(recipe, messages, { save: true }) + (index === 0 ? menuInvite() : '')).join('')}${saveSheet()}${LANDING_SCRIPT}`;
 }
 
 export function renderLentenPage(recipes, language) {
@@ -711,7 +763,7 @@ ${LENTEN_FILTER_SCRIPT}`;
     canonical: LENTEN_PATHS[language],
     pathFor: (code) => LENTEN_PATHS[code],
     languages: LENTEN_LANGUAGES,
-    extraStyle: language === 'bg' ? `${LENTEN_STYLE}${TOPIC_LINKS_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}` : LENTEN_STYLE,
+    extraStyle: language === 'bg' ? `${LENTEN_STYLE}${TOPIC_LINKS_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}${MENU_INVITE_STYLE}` : LENTEN_STYLE,
     image: language === 'bg' ? lenten.find((recipe) => recipe.id === LENTEN_HERO_ID)?.image : undefined,
     structuredData: {
       '@context': 'https://schema.org',
@@ -1383,7 +1435,7 @@ export function renderNikuldenPage(recipes) {
         <p>${esc(NIKULDEN_COPY.lead)}</p>
         <ul class="jump">${full.map((recipe) => `<li><a href="#r-${esc(recipe.id.toLowerCase())}">${esc(localizeRecipe(recipe, 'bg').title)}</a></li>`).join('')}</ul>
       </section>
-      <p class="nik-note">${esc(NIKULDEN_COPY.tradition)}</p>
+${menuInvite()}      <p class="nik-note">${esc(NIKULDEN_COPY.tradition)}</p>
 ${full.map((recipe) => fullRecipe(recipe, messages, { save: true })).join('')}${more.length ? `      <h2>Още риба от света</h2>
       <div class="grid">${more.map(card).join('')}</div>
 ` : ''}${saveSheet()}${LANDING_SCRIPT}`;
@@ -1396,7 +1448,7 @@ ${full.map((recipe) => fullRecipe(recipe, messages, { save: true })).join('')}${
     image: full[0]?.image,
     pathFor: () => NIKULDEN_PATH,
     languages: ['bg'],
-    extraStyle: `${TOPIC_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}${NIKULDEN_STYLE}`,
+    extraStyle: `${TOPIC_STYLE}${FULL_RECIPE_STYLE}${SAVE_STYLE}${NIKULDEN_STYLE}${MENU_INVITE_STYLE}`,
     structuredData: [
       {
         '@context': 'https://schema.org',
